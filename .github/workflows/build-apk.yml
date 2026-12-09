@@ -1,22 +1,29 @@
-name: Build Cafeteria APK & Publish Release
+name: Build Cafeteria APK & Signed AAB Release
 
 on:
   push:
     branches:
       - main
       - master
+    paths-ignore:
+      - 'README.md'
+      - 'docs/showcase.png'
+      - 'docs/readme_icon.png'
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  build-apk:
+  build-and-release:
     runs-on: ubuntu-latest
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -33,9 +40,72 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Prepare debug keystore
+      - name: Restore optional google-services.json from secrets
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          if [ -f debug.keystore.base64 ]; then
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+          fi
+
+      - name: Bump version dynamically in docs/version.json
+        id: version
+        run: |
+          python3 - <<'PY'
+          import json, os, datetime
+
+          path = 'docs/version.json'
+          if os.path.exists(path):
+              with open(path, 'r', encoding='utf-8') as f:
+                  data = json.load(f)
+          else:
+              data = {}
+
+          old_code = int(data.get('versionCode', 1))
+          new_code = old_code + 1
+
+          raw_name = str(data.get('versionName', '1.0.0')).lstrip('vV').strip()
+          parts = [int(p) if p.isdigit() else 0 for p in raw_name.split('.')]
+          while len(parts) < 3:
+              parts.append(0)
+          parts[2] += 1
+          new_name = f"{parts[0]}.{parts[1]}.{parts[2]}"
+
+          data['versionCode'] = new_code
+          data['versionName'] = new_name
+          data['releaseDate'] = datetime.datetime.utcnow().strftime('%Y-%m-%d')
+          data['apkUrl'] = 'https://github.com/k9rde/Cafeteria/releases/latest/download/Cafeteria-POS.apk'
+          if not data.get('changelog'):
+              data['changelog'] = [
+                  'تحسينات في الأداء والسلاسة بمعدل 120Hz.',
+                  'تحديثات مباشرة من داخل التطبيق دون حذف أي بيانات.'
+              ]
+          if not data.get('releaseNotes'):
+              data['releaseNotes'] = 'تحديث جديد لتطبيق قصة كافيه يتضمن تحسينات في الأداء والسلاسة وإصلاحات مهمة دون حذف أي بيانات.'
+
+          with open(path, 'w', encoding='utf-8') as f:
+              json.dump(data, f, ensure_ascii=False, indent=2)
+              f.write('\n')
+
+          github_output = os.environ['GITHUB_OUTPUT']
+          with open(github_output, 'a', encoding='utf-8') as out:
+              out.write(f"version_code={new_code}\n")
+              out.write(f"version_name={new_name}\n")
+              out.write(f"release_date={data['releaseDate']}\n")
+          PY
+
+      - name: Prepare debug and release keystores safely
+        id: signing
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+            printf '%s' "$DEBUG_KEYSTORE_BASE64" | base64 -d > debug.keystore
+          elif [ -f debug.keystore.base64 ]; then
             base64 -d debug.keystore.base64 > debug.keystore
           else
             keytool -genkeypair -v -keystore debug.keystore \
@@ -44,34 +114,112 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon
-
-      - name: Prepare APK and Update Metadata for Release
-        run: |
-          cp app/build/outputs/apk/debug/app-debug.apk Cafeteria-POS.apk
-          VERSION_CODE=$(grep -E "versionCode\s*=" app/build/gradle.kts | head -n1 | sed -E 's/[^0-9]//g')
-          VERSION_NAME=$(grep -E "versionName\s*=" app/build/gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
-          if [ -f docs/version.json ] && grep -q "\"versionCode\"[[:space:]]*:[[:space:]]*${VERSION_CODE}" docs/version.json; then
-            cp docs/version.json version.json
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > my-upload-key.jks
+            LOWER_ALIAS=$(printf '%s' "$KEY_ALIAS" | tr '[:upper:]' '[:lower:]')
+            if [ -n "$KEY_ALIAS" ] && [ "$LOWER_ALIAS" != "upload" ]; then
+              keytool -changealias -alias "$KEY_ALIAS" -destalias "upload" \
+                -keystore my-upload-key.jks -storepass "$STORE_PASSWORD" -keypass "$KEY_PASSWORD"
+            fi
+            echo "has_release_keystore=true" >> "$GITHUB_OUTPUT"
+            echo "release_store_pass=$STORE_PASSWORD" >> "$GITHUB_OUTPUT"
+            echo "release_key_pass=$KEY_PASSWORD" >> "$GITHUB_OUTPUT"
           else
-            cat <<EOF > version.json
-          {
-            "versionCode": ${VERSION_CODE},
-            "versionName": "${VERSION_NAME}",
-            "apkUrl": "https://github.com/k9rde/Cafeteria/releases/download/latest/Cafeteria-POS.apk",
-            "releaseNotes": "تحديث جديد لتطبيق قصة كافيه يتضمن تحسينات في الأداء والسلاسة وإصلاحات مهمة دون حذف أي بيانات."
-          }
-          EOF
+            EPHEMERAL_PASS=$(openssl rand -hex 16)
+            echo "::add-mask::$EPHEMERAL_PASS"
+            keytool -genkeypair -v -keystore my-upload-key.jks \
+              -storepass "$EPHEMERAL_PASS" -alias upload -keypass "$EPHEMERAL_PASS" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Cafeteria Upload,O=Cafeteria,C=IQ"
+            echo "has_release_keystore=false" >> "$GITHUB_OUTPUT"
+            echo "release_store_pass=$EPHEMERAL_PASS" >> "$GITHUB_OUTPUT"
+            echo "release_key_pass=$EPHEMERAL_PASS" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Publish Direct Download Release
+      - name: Build Dual Android Artifacts (APK and Signed AAB)
+        env:
+          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
+          STORE_PASSWORD: ${{ steps.signing.outputs.release_store_pass }}
+          KEY_PASSWORD: ${{ steps.signing.outputs.release_key_pass }}
+        run: |
+          if [ "${{ steps.signing.outputs.has_release_keystore }}" = "true" ]; then
+            gradle assembleRelease bundleRelease --no-daemon --no-build-cache
+            cp app/build/outputs/apk/release/app-release.apk Cafeteria-POS.apk
+          else
+            gradle assembleDebug bundleRelease --no-daemon --no-build-cache
+            cp app/build/outputs/apk/debug/app-debug.apk Cafeteria-POS.apk
+          fi
+          cp app/build/outputs/bundle/release/app-release.aab Cafeteria-release.aab
+          ls -lh Cafeteria-POS.apk Cafeteria-release.aab
+
+      - name: Update version metadata and landing page with real APK size
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          RELEASE_DATE: ${{ steps.version.outputs.release_date }}
+        run: |
+          cp Cafeteria-POS.apk docs/Cafeteria-POS.apk
+          python3 - <<'PY'
+          import json, os, re
+
+          apk_bytes = os.path.getsize('Cafeteria-POS.apk')
+          apk_mb = f"{apk_bytes / (1024 * 1024):.1f} MB"
+          version_name = os.environ['VERSION_NAME']
+          release_date = os.environ['RELEASE_DATE']
+
+          with open('docs/version.json', 'r', encoding='utf-8') as f:
+              data = json.load(f)
+          data['apkSizeMb'] = apk_mb
+          data['releaseDate'] = release_date
+          data['apkUrl'] = 'https://k9rde.github.io/Cafeteria/Cafeteria-POS.apk'
+          with open('docs/version.json', 'w', encoding='utf-8') as f:
+              json.dump(data, f, ensure_ascii=False, indent=2)
+              f.write('\n')
+
+          cp_cmd = os.system('cp docs/version.json version.json')
+          if cp_cmd != 0:
+              raise RuntimeError('Failed to copy docs/version.json')
+
+          if os.path.exists('docs/index.html'):
+              with open('docs/index.html', 'r', encoding='utf-8') as f:
+                  html = f.read()
+              html = re.sub(
+                  r'الإصدار\s+[0-9]+(?:\.[0-9]+)*(?:\s*•\s*[0-9.]+ MB)?\s*•\s*قصة كافيه',
+                  f'الإصدار {version_name} • {apk_mb} • قصة كافيه',
+                  html
+              )
+              with open('docs/index.html', 'w', encoding='utf-8') as f:
+                  f.write(html)
+          PY
+
+      - name: Clean temporary secret and keystore files before commit
+        if: always()
+        run: |
+          rm -f debug.keystore my-upload-key.jks app/google-services.json
+
+      - name: Commit updated docs and APK for GitHub Pages
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/version.json docs/index.html docs/Cafeteria-POS.apk
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(release): update docs to v${VERSION_NAME} [skip ci]"
+            git pull --rebase origin "${GITHUB_REF_NAME}" || true
+            git push
+          fi
+
+      - name: Publish Release with BOTH APK and Signed AAB
         uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tag_name: latest
-          name: "Cafeteria POS (كافتيريا)"
-          body: "أحدث نسخة جاهزة للتثبيت والتحديث المباشر من تطبيق كافتيريا."
+          tag_name: v${{ steps.version.outputs.version_name }}
+          name: "Cafeteria POS v${{ steps.version.outputs.version_name }}"
+          make_latest: true
+          generate_release_notes: true
           files: |
             Cafeteria-POS.apk
+            Cafeteria-release.aab
             version.json
           overwrite_files: true

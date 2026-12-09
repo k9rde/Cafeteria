@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.example.ui.theme.LocalGlassStyle
 
 private const val DEVELOPER_WHATSAPP_URL = "https://wa.me/9647746088000"
-private const val DEVELOPER_INSTAGRAM_URL = "https://www.instagram.com/0nusn/"
+private const val DEVELOPER_INSTAGRAM_URL = "https://instagram.com/0nusn"
 
 @Composable
 fun DeveloperContactCard(

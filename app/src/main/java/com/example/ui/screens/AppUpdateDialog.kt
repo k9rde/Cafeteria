@@ -10,6 +10,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,11 +27,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.InstallMobile
+import androidx.compose.material.icons.rounded.SdStorage
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.VerifiedUser
@@ -51,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -96,7 +101,7 @@ fun AppUpdateDialog(
         GlassCard(
             modifier = Modifier
                 .padding(horizontal = 20.dp, vertical = 24.dp)
-                .widthIn(max = 420.dp)
+                .widthIn(max = 440.dp)
                 .fillMaxWidth()
                 .testTag("app_update_dialog"),
             shape = RoundedCornerShape(30.dp),
@@ -107,39 +112,9 @@ fun AppUpdateDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 22.dp, vertical = 22.dp),
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Header Logo with Sparkling Update Badge
-                Box(contentAlignment = Alignment.BottomEnd) {
-                    Image(
-                        painter = painterResource(id = R.drawable.img_qissa_logo),
-                        contentDescription = "شعار قصة كافيه",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(76.dp)
-                            .clip(CircleShape)
-                            .border(2.dp, AmberGold.copy(alpha = 0.85f), CircleShape)
-                    )
-                    Surface(
-                        shape = CircleShape,
-                        color = AmberGold,
-                        border = BorderStroke(2.dp, MaterialTheme.colorScheme.surface),
-                        modifier = Modifier.size(28.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.SystemUpdate,
-                                contentDescription = null,
-                                tint = Color(0xFF1A1104),
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(14.dp))
-
                 AnimatedContent(
                     targetState = updateState,
                     label = "update_dialog_content"
@@ -150,20 +125,12 @@ fun AppUpdateDialog(
                     ) {
                         when (state) {
                             AppUpdateState.Checking -> {
-                                Text(
-                                    text = "جارٍ التحقق من التحديثات...",
-                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    textAlign = TextAlign.Center
+                                UpdateHeaderBanner(
+                                    statusText = "جاري التحقق من التحديثات...",
+                                    installedVersion = BuildConfig.VERSION_NAME
                                 )
-                                Spacer(Modifier.height(16.dp))
+                                Spacer(Modifier.height(18.dp))
                                 CircularProgressIndicator(color = AmberGold)
-                                Spacer(Modifier.height(14.dp))
-                                Text(
-                                    text = "الإصدار الحالي: ${BuildConfig.VERSION_NAME}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
                                 Spacer(Modifier.height(16.dp))
                                 TextButton(onClick = onPostpone) {
                                     Text("إغلاق")
@@ -171,6 +138,11 @@ fun AppUpdateDialog(
                             }
 
                             AppUpdateState.UpToDate -> {
+                                UpdateHeaderBanner(
+                                    statusText = "تطبيقك محدّث بالكامل",
+                                    installedVersion = BuildConfig.VERSION_NAME
+                                )
+                                Spacer(Modifier.height(14.dp))
                                 Icon(
                                     imageVector = Icons.Rounded.CheckCircle,
                                     contentDescription = null,
@@ -179,14 +151,7 @@ fun AppUpdateDialog(
                                 )
                                 Spacer(Modifier.height(8.dp))
                                 Text(
-                                    text = "تطبيقك محدّث بالكامل",
-                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    textAlign = TextAlign.Center
-                                )
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    text = "أنت تستخدم أحدث إصدار متاح (${BuildConfig.VERSION_NAME})",
+                                    text = "أنت تستخدم أحدث إصدار متاح (v${BuildConfig.VERSION_NAME})",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center
@@ -208,8 +173,18 @@ fun AppUpdateDialog(
                             }
 
                             is AppUpdateState.Available -> {
-                                UpdateDetailsHeader(info = state.info)
+                                UpdateHeaderBanner(
+                                    statusText = "يتوفر تحديث جديد للتطبيق",
+                                    installedVersion = BuildConfig.VERSION_NAME
+                                )
+                                Spacer(Modifier.height(10.dp))
+                                UpdateMetadataChipsRow(info = state.info)
+                                Spacer(Modifier.height(10.dp))
+                                DataSafetyBadge()
+                                Spacer(Modifier.height(12.dp))
+                                ChangelogSection(items = state.info.changelogItems, fallback = state.info.releaseNotes)
                                 Spacer(Modifier.height(18.dp))
+
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -257,27 +232,30 @@ fun AppUpdateDialog(
                             }
 
                             is AppUpdateState.Downloading -> {
-                                Text(
-                                    text = "جارٍ تنزيل التحديث (${state.info.versionName})",
-                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    textAlign = TextAlign.Center
+                                UpdateHeaderBanner(
+                                    statusText = "جاري تنزيل التحديث...",
+                                    installedVersion = BuildConfig.VERSION_NAME
                                 )
-                                Spacer(Modifier.height(6.dp))
+                                Spacer(Modifier.height(10.dp))
+                                UpdateMetadataChipsRow(
+                                    info = state.info,
+                                    overrideTotalBytes = state.totalBytes
+                                )
+                                Spacer(Modifier.height(10.dp))
                                 DataSafetyBadge()
-                                Spacer(Modifier.height(18.dp))
+                                Spacer(Modifier.height(14.dp))
 
                                 val animatedProgress by animateFloatAsState(
                                     targetValue = if (state.progress >= 0f) state.progress else 0f,
-                                    animationSpec = tween(durationMillis = 180),
+                                    animationSpec = tween(durationMillis = 160),
                                     label = "apk_download_progress"
                                 )
 
-                                // GlassWave-style Sleek Download Progress Bar
+                                // Live 0%-100% Progress Card
                                 Surface(
                                     shape = RoundedCornerShape(18.dp),
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
-                                    border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.38f)),
+                                    border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.42f)),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Column(
@@ -292,18 +270,18 @@ fun AppUpdateDialog(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
+                                                text = "جاري التحميل",
+                                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Text(
                                                 text = if (state.progress >= 0f) {
                                                     "${(animatedProgress * 100).toInt()}%"
                                                 } else {
-                                                    "جارٍ التحميل..."
+                                                    "..."
                                                 },
                                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                                 color = AmberGold
-                                            )
-                                            Text(
-                                                text = formatTransferBytes(state.downloadedBytes, state.totalBytes),
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
 
@@ -339,8 +317,12 @@ fun AppUpdateDialog(
                                         }
 
                                         Text(
-                                            text = "يرجى الانتظار... سيتم فتح التثبيت المباشر فور اكتمال التحميل",
-                                            style = MaterialTheme.typography.bodySmall,
+                                            text = formatArabicTransferBytes(
+                                                downloaded = state.downloadedBytes,
+                                                total = state.totalBytes,
+                                                fallbackSizeMb = state.info.apkSizeMb
+                                            ),
+                                            style = MaterialTheme.typography.labelMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             textAlign = TextAlign.Center,
                                             modifier = Modifier.fillMaxWidth()
@@ -348,7 +330,13 @@ fun AppUpdateDialog(
                                     }
                                 }
 
+                                Spacer(Modifier.height(12.dp))
+                                ChangelogSection(
+                                    items = state.info.changelogItems,
+                                    fallback = state.info.releaseNotes
+                                )
                                 Spacer(Modifier.height(16.dp))
+
                                 OutlinedButton(
                                     onClick = onCancelDownload,
                                     shape = RoundedCornerShape(14.dp),
@@ -356,6 +344,7 @@ fun AppUpdateDialog(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .heightIn(min = 48.dp)
+                                        .testTag("cancel_download_button")
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Close,
@@ -364,23 +353,21 @@ fun AppUpdateDialog(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(Modifier.width(6.dp))
-                                    Text("إلغاء التحميل", color = StatusBillRed)
+                                    Text("إلغاء التنزيل", color = StatusBillRed)
                                 }
                             }
 
                             is AppUpdateState.NeedsInstallPermission -> {
+                                UpdateHeaderBanner(
+                                    statusText = "السماح بتثبيت التحديث",
+                                    installedVersion = BuildConfig.VERSION_NAME
+                                )
+                                Spacer(Modifier.height(10.dp))
                                 Icon(
                                     imageVector = Icons.Rounded.Security,
                                     contentDescription = null,
                                     tint = AmberGold,
-                                    modifier = Modifier.size(38.dp)
-                                )
-                                Spacer(Modifier.height(8.dp))
-                                Text(
-                                    text = "السماح بتثبيت التحديث",
-                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    textAlign = TextAlign.Center
+                                    modifier = Modifier.size(36.dp)
                                 )
                                 Spacer(Modifier.height(8.dp))
                                 Text(
@@ -413,27 +400,18 @@ fun AppUpdateDialog(
                             }
 
                             is AppUpdateState.ReadyToInstall -> {
-                                Icon(
-                                    imageVector = Icons.Rounded.InstallMobile,
-                                    contentDescription = null,
-                                    tint = StatusAvailableGreen,
-                                    modifier = Modifier.size(40.dp)
+                                UpdateHeaderBanner(
+                                    statusText = "التحديث جاهز للتثبيت",
+                                    installedVersion = BuildConfig.VERSION_NAME
                                 )
-                                Spacer(Modifier.height(8.dp))
-                                Text(
-                                    text = "التحديث جاهز للتثبيت",
-                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    textAlign = TextAlign.Center
-                                )
-                                Spacer(Modifier.height(6.dp))
-                                DataSafetyBadge()
                                 Spacer(Modifier.height(10.dp))
-                                Text(
-                                    text = "تم تحميل الإصدار ${state.info.versionName} بنجاح. اضغط بالأسفل إذا لم يظهر مثبت التحديث تلقائياً.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center
+                                UpdateMetadataChipsRow(info = state.info)
+                                Spacer(Modifier.height(10.dp))
+                                DataSafetyBadge()
+                                Spacer(Modifier.height(12.dp))
+                                ChangelogSection(
+                                    items = state.info.changelogItems,
+                                    fallback = state.info.releaseNotes
                                 )
                                 Spacer(Modifier.height(16.dp))
                                 Button(
@@ -461,17 +439,16 @@ fun AppUpdateDialog(
                             }
 
                             is AppUpdateState.Error -> {
+                                UpdateHeaderBanner(
+                                    statusText = "تعذر إكمال التحديث",
+                                    installedVersion = BuildConfig.VERSION_NAME
+                                )
+                                Spacer(Modifier.height(10.dp))
                                 Icon(
                                     imageVector = Icons.Rounded.ErrorOutline,
                                     contentDescription = null,
                                     tint = StatusBillRed,
-                                    modifier = Modifier.size(38.dp)
-                                )
-                                Spacer(Modifier.height(8.dp))
-                                Text(
-                                    text = "تعذر إكمال التحديث",
-                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    modifier = Modifier.size(36.dp)
                                 )
                                 Spacer(Modifier.height(8.dp))
                                 Text(
@@ -527,47 +504,145 @@ fun AppUpdateDialog(
 }
 
 @Composable
-private fun UpdateDetailsHeader(info: AppUpdateInfo) {
-    Text(
-        text = "يتوفر تحديث جديد للتطبيق",
-        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-        color = MaterialTheme.colorScheme.onSurface,
-        textAlign = TextAlign.Center
-    )
-
-    Spacer(Modifier.height(8.dp))
-
-    // Version comparison pill
+private fun UpdateHeaderBanner(
+    statusText: String,
+    installedVersion: String
+) {
     Surface(
-        shape = CircleShape,
-        color = AmberGold.copy(alpha = 0.16f),
-        border = BorderStroke(1.dp, AmberGold.copy(alpha = 0.45f))
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
+        border = BorderStroke(1.dp, AmberGold.copy(alpha = 0.35f)),
+        modifier = Modifier.fillMaxWidth()
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Icon(
-                imageVector = Icons.Rounded.AutoAwesome,
-                contentDescription = null,
-                tint = AmberGold,
-                modifier = Modifier.size(16.dp)
+            Box(contentAlignment = Alignment.BottomEnd) {
+                Image(
+                    painter = painterResource(id = R.drawable.img_qissa_logo),
+                    contentDescription = "شعار قصة كافيه",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(60.dp)
+                        .clip(CircleShape)
+                        .border(1.8.dp, AmberGold.copy(alpha = 0.85f), CircleShape)
+                )
+                Surface(
+                    shape = CircleShape,
+                    color = AmberGold,
+                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.surface),
+                    modifier = Modifier.size(24.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.SystemUpdate,
+                            contentDescription = null,
+                            tint = Color(0xFF1A1104),
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = statusText,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "الإصدار المثبت حالياً: v$installedVersion",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun UpdateMetadataChipsRow(
+    info: AppUpdateInfo,
+    overrideTotalBytes: Long = -1L
+) {
+    val sizeText = when {
+        overrideTotalBytes > 0L -> String.format(Locale.US, "%.1f MB", overrideTotalBytes / (1024f * 1024f))
+        info.apkSizeMb.isNotBlank() -> info.apkSizeMb
+        else -> null
+    }
+
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        MetadataChip(
+            icon = Icons.Rounded.AutoAwesome,
+            label = "v${BuildConfig.VERSION_NAME} ← v${info.versionName}",
+            accentColor = AmberGold
+        )
+        if (sizeText != null) {
+            MetadataChip(
+                icon = Icons.Rounded.SdStorage,
+                label = sizeText,
+                accentColor = AccentCyan
             )
-            Text(
-                text = "الإصدار ${BuildConfig.VERSION_NAME}  ←  الإصدار ${info.versionName}",
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                color = AmberGold
+        }
+        if (info.releaseDate.isNotBlank()) {
+            MetadataChip(
+                icon = Icons.Rounded.CalendarToday,
+                label = info.releaseDate,
+                accentColor = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
+}
 
-    Spacer(Modifier.height(10.dp))
+@Composable
+private fun MetadataChip(
+    icon: ImageVector,
+    label: String,
+    accentColor: Color
+) {
+    Surface(
+        shape = CircleShape,
+        color = accentColor.copy(alpha = 0.14f),
+        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.42f))
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = accentColor,
+                modifier = Modifier.size(14.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = accentColor
+            )
+        }
+    }
+}
 
-    DataSafetyBadge()
-
-    Spacer(Modifier.height(12.dp))
-
+@Composable
+private fun ChangelogSection(
+    items: List<String>,
+    fallback: String
+) {
+    val bullets = items.ifEmpty { listOf(fallback) }
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
@@ -581,16 +656,28 @@ private fun UpdateDetailsHeader(info: AppUpdateInfo) {
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(
-                text = "ما الجديد في هذا التحديث:",
+                text = "ما تم إضافته أو تحديثه",
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onSurface
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-            Text(
-                text = info.releaseNotes,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            bullets.forEach { entry ->
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Text(
+                        text = "•",
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                        color = AmberGold
+                    )
+                    Text(
+                        text = entry,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
     }
 }
@@ -622,12 +709,22 @@ private fun DataSafetyBadge() {
     }
 }
 
-private fun formatTransferBytes(downloaded: Long, total: Long): String {
+private fun formatArabicTransferBytes(
+    downloaded: Long,
+    total: Long,
+    fallbackSizeMb: String
+): String {
     val downMb = downloaded / (1024f * 1024f)
-    return if (total > 0L) {
-        val totalMb = total / (1024f * 1024f)
-        String.format(Locale.US, "%.1f / %.1f MB", downMb, totalMb)
-    } else {
-        String.format(Locale.US, "%.1f MB", downMb)
+    return when {
+        total > 0L -> {
+            val totalMb = total / (1024f * 1024f)
+            String.format(Locale.US, "تم تنزيل %.1f MB | الحجم الكلي: %.1f MB", downMb, totalMb)
+        }
+        fallbackSizeMb.isNotBlank() -> {
+            String.format(Locale.US, "تم تنزيل %.1f MB | الحجم الكلي: %s", downMb, fallbackSizeMb)
+        }
+        else -> {
+            String.format(Locale.US, "تم تنزيل %.1f MB", downMb)
+        }
     }
 }

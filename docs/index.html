@@ -16,25 +16,25 @@
     }
 
     :root {
-      --bg-dark: #0b0e14;
-      --card-bg: rgba(24, 29, 40, 0.62);
-      --inner-bg: rgba(255, 255, 255, 0.045);
+      --bg-start: #050B16;
+      --bg-end: #091B2C;
+      --card-bg: rgba(15, 29, 48, 0.62);
+      --inner-bg: rgba(255, 255, 255, 0.05);
       --border-light: rgba(255, 255, 255, 0.16);
       --text-primary: #f5f7fa;
-      --text-secondary: #aeb8c7;
-      --accent-sky: #6fd3ff;
-      --accent-sky-strong: #4cc3ff;
-      --accent-gold: #ffaa2b;
+      --text-secondary: #b4c2d4;
+      --accent-sky: #38BDF8;
+      --accent-teal: #2DD4BF;
     }
 
     body {
       font-family: 'Cairo', system-ui, -apple-system, sans-serif;
-      background-color: var(--bg-dark);
+      background-color: var(--bg-start);
       background-image:
-        radial-gradient(circle at 18% 12%, rgba(76, 195, 255, 0.18), transparent 44%),
-        radial-gradient(circle at 82% 24%, rgba(255, 170, 43, 0.16), transparent 42%),
-        radial-gradient(circle at 50% 88%, rgba(22, 120, 180, 0.15), transparent 50%),
-        linear-gradient(165deg, #0b1019 0%, #101622 50%, #090c12 100%);
+        radial-gradient(circle at 18% 12%, rgba(56, 189, 248, 0.20), transparent 44%),
+        radial-gradient(circle at 82% 24%, rgba(45, 212, 191, 0.16), transparent 42%),
+        radial-gradient(circle at 50% 88%, rgba(56, 189, 248, 0.14), transparent 50%),
+        linear-gradient(165deg, var(--bg-start) 0%, var(--bg-end) 100%);
       color: var(--text-primary);
       min-height: 100vh;
       display: flex;
@@ -48,14 +48,14 @@
       width: 100%;
       max-width: 440px;
       background: var(--card-bg);
-      backdrop-filter: blur(26px);
-      -webkit-backdrop-filter: blur(26px);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
       border: 1px solid var(--border-light);
-      border-radius: 32px;
+      border-radius: 30px;
       padding: 32px 22px 28px;
       box-shadow:
         0 24px 60px rgba(0, 0, 0, 0.55),
-        inset 0 1px 0 rgba(255, 255, 255, 0.18);
+        inset 0 1px 0 rgba(255, 255, 255, 0.20);
       text-align: center;
     }
 
@@ -64,21 +64,21 @@
       height: 96px;
       margin: 0 auto 18px;
       border-radius: 26px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(111, 211, 255, 0.35);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(56, 189, 248, 0.42);
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 8px;
       box-shadow:
         0 10px 28px rgba(0, 0, 0, 0.35),
-        0 0 28px rgba(255, 170, 43, 0.14);
+        0 0 28px rgba(56, 189, 248, 0.18);
     }
 
     .logo-wrap img {
       width: 100%;
       height: 100%;
-      border-radius: 50%;
+      border-radius: 20px;
       object-fit: cover;
       display: block;
     }
@@ -102,24 +102,24 @@
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
-      gap: 10px;
+      gap: 8px;
       margin-bottom: 24px;
     }
 
     .pill {
-      padding: 7px 16px;
+      padding: 6px 14px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      font-size: 0.85rem;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      font-size: 0.82rem;
       font-weight: 600;
       color: #e8eef7;
     }
 
     .pill.highlight {
       color: var(--accent-sky);
-      border-color: rgba(111, 211, 255, 0.35);
-      background: rgba(111, 211, 255, 0.08);
+      border-color: rgba(56, 189, 248, 0.45);
+      background: rgba(56, 189, 248, 0.12);
     }
 
     .download-btn {
@@ -127,22 +127,23 @@
       width: 100%;
       padding: 16px 20px;
       border-radius: 20px;
-      background: linear-gradient(135deg, #74d4ff 0%, #4ec3fa 100%);
-      color: #07131d;
-      font-size: 1.08rem;
+      background: linear-gradient(135deg, var(--accent-sky) 0%, var(--accent-teal) 100%);
+      color: #05131F;
+      font-size: 1.06rem;
       font-weight: 800;
       text-decoration: none;
       box-shadow:
-        0 12px 28px rgba(78, 195, 250, 0.32),
+        0 12px 30px rgba(56, 189, 248, 0.32),
         inset 0 1px 0 rgba(255, 255, 255, 0.55);
       transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
       margin-bottom: 22px;
+      will-change: transform;
     }
 
     .download-btn:hover {
       transform: translateY(-2px);
       filter: brightness(1.05);
-      box-shadow: 0 16px 34px rgba(78, 195, 250, 0.42);
+      box-shadow: 0 16px 34px rgba(45, 212, 191, 0.38);
     }
 
     .download-btn:active {
@@ -159,7 +160,7 @@
 
     .feature-card {
       background: var(--inner-bg);
-      border: 1px solid rgba(255, 255, 255, 0.11);
+      border: 1px solid rgba(255, 255, 255, 0.12);
       border-radius: 20px;
       padding: 14px 16px;
       font-size: 0.92rem;
@@ -167,26 +168,28 @@
     }
 
     .feature-card strong {
+      display: block;
       color: #ffffff;
       font-weight: 700;
+      margin-bottom: 2px;
     }
 
     .version-meta {
       font-size: 0.84rem;
-      color: #8f9bad;
+      color: #9bb0c7;
       margin-bottom: 18px;
     }
 
     .divider {
       height: 1px;
-      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.14), transparent);
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.16), transparent);
       margin-bottom: 18px;
     }
 
     .dev-title {
       font-size: 0.98rem;
       font-weight: 700;
-      color: var(--text-secondary);
+      color: var(--accent-sky);
       margin-bottom: 14px;
     }
 
@@ -208,6 +211,7 @@
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       transition: transform 0.18s ease, box-shadow 0.18s ease;
+      will-change: transform;
     }
 
     .social-btn:hover {
@@ -215,15 +219,15 @@
     }
 
     .social-btn.whatsapp {
-      background: radial-gradient(circle at center, rgba(37, 211, 102, 0.22), rgba(24, 29, 40, 0.72));
-      border: 1px solid rgba(37, 211, 102, 0.55);
-      box-shadow: 0 8px 20px rgba(37, 211, 102, 0.16);
+      background: radial-gradient(circle at center, rgba(37, 211, 102, 0.24), rgba(15, 29, 48, 0.72));
+      border: 1px solid rgba(37, 211, 102, 0.6);
+      box-shadow: 0 8px 20px rgba(37, 211, 102, 0.18);
     }
 
     .social-btn.instagram {
-      background: radial-gradient(circle at center, rgba(225, 48, 108, 0.22), rgba(24, 29, 40, 0.72));
-      border: 1px solid rgba(225, 48, 108, 0.55);
-      box-shadow: 0 8px 20px rgba(225, 48, 108, 0.16);
+      background: radial-gradient(circle at center, rgba(225, 48, 108, 0.24), rgba(15, 29, 48, 0.72));
+      border: 1px solid rgba(225, 48, 108, 0.6);
+      box-shadow: 0 8px 20px rgba(225, 48, 108, 0.18);
     }
   </style>
 </head>
@@ -236,36 +240,41 @@
     <h1>كافتيريا</h1>
 
     <p class="subtitle">
-      نظام نقاط بيع (POS) وإدارة كافتيريا متكامل بتصميم زجاجي فاخر مستوحى من iOS — إدارة الطاولات، الطلبات، المنيو، والجرد اليومي بسهولة تامة.
+      نظام نقاط بيع (POS) وإدارة كافتيريا متكامل بواجهة Liquid Glass فاخرة — إدارة الطاولات، الطلبات، المنيو، والجرد اليومي بسلاسة فائقة.
     </p>
 
     <div class="pills">
-      <span class="pill highlight">تصميم زجاجي فاخر</span>
+      <span class="pill highlight">120Hz Smooth</span>
+      <span class="pill">Liquid Glass UI</span>
       <span class="pill">دعم كامل للعربية RTL</span>
-      <span class="pill">هواتف • أجهزة لوحية</span>
+      <span class="pill">تحديث داخلي مباشر</span>
     </div>
 
     <a
+      id="apkDownloadLink"
       class="download-btn"
-      href="https://github.com/k9rde/Cafeteria/releases/download/latest/Cafeteria-POS.apk"
+      href="https://k9rde.github.io/Cafeteria/Cafeteria-POS.apk"
     >
       تحميل التطبيق للأندرويد (APK)
     </a>
 
     <section class="features">
       <div class="feature-card">
-        <strong>إدارة الطاولات المباشرة:</strong> متابعة حالة كل ميز (فارغ، مشغول بمؤقت حي، بانتظار الحساب) مع إمكانية الإضافة والتعديل ونقل الميز بنقرة واحدة.
+        <strong>إدارة الطاولات المباشرة</strong>
+        متابعة حالة كل ميز (فارغ، مشغول بمؤقت حي، بانتظار الحساب) مع إمكانية الإضافة والتعديل ونقل الميز بنقرة واحدة.
       </div>
       <div class="feature-card">
-        <strong>نظام طلبات سريع وفواتير ذكية:</strong> أقسام مخصصة للأراكيل والمشروبات الساخنة والباردة والحلويات مع ملاحظات، خصومات، وطباعة أو مشاركة الفاتورة.
+        <strong>طلبات سريعة وفواتير قصة كافيه</strong>
+        أقسام مخصصة للأراكيل والمشروبات والحلويات مع ملاحظات، خصومات، وطباعة أو مشاركة الفاتورة الفاخرة.
       </div>
       <div class="feature-card">
-        <strong>إعدادات المالك والجرد اليومي:</strong> تحكم فوري بدرجة الشفافية والضبابية والخلفيات، إدارة كاملة للمنيو والعملة، حماية برمز PIN، وتقارير المبيعات اليومية.
+        <strong>تحكم زجاجي فوري ونسخ احتياطي</strong>
+        تخصيص الشفافية والضبابية في الوقت الفعلي، جرد يومي للمبيعات، ونسخ احتياطي كامل بصيغتي JSON و CSV.
       </div>
     </section>
 
-    <div class="version-meta">
-      الإصدار 1.1.0 • قصة كافيه (كافتيريا) • تحديث داخلي تلقائي • Android 7.0+
+    <div id="versionMeta" class="version-meta">
+      الإصدار 1.1.0 • قصة كافيه (كافتيريا) • Android 7.0+
     </div>
 
     <div class="divider"></div>
@@ -273,7 +282,6 @@
     <div class="dev-title">للتواصل مع المطور</div>
 
     <div class="social-row">
-      <!-- WhatsApp -->
       <a
         class="social-btn whatsapp"
         href="https://wa.me/9647746088000"
@@ -288,10 +296,9 @@
         </svg>
       </a>
 
-      <!-- Instagram -->
       <a
         class="social-btn instagram"
-        href="https://www.instagram.com/0nusn/"
+        href="https://instagram.com/0nusn"
         target="_blank"
         rel="noopener noreferrer"
         aria-label="إنستغرام المطور"
@@ -313,5 +320,31 @@
       </a>
     </div>
   </main>
+
+  <script>
+    (function () {
+      const metaEl = document.getElementById('versionMeta');
+      const dlEl = document.getElementById('apkDownloadLink');
+      const params = new URLSearchParams(window.location.search);
+      const queryVersion = params.get('v');
+      if (queryVersion && metaEl) {
+        metaEl.textContent = 'الإصدار ' + queryVersion + ' • قصة كافيه (كافتيريا) • Android 7.0+';
+      }
+
+      fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (!data) return;
+          if (data.versionName && metaEl) {
+            const sizePart = data.apkSizeMb ? ' • ' + data.apkSizeMb : '';
+            metaEl.textContent = 'الإصدار ' + data.versionName + sizePart + ' • قصة كافيه (كافتيريا) • Android 7.0+';
+          }
+          if (data.apkUrl && dlEl) {
+            dlEl.href = data.apkUrl;
+          }
+        })
+        .catch(() => {});
+    })();
+  </script>
 </body>
 </html>

@@ -1,5 +1,7 @@
 package com.example.data.repository
 
+import com.example.data.backup.BackupManager
+import com.example.data.backup.CafeBackupSnapshot
 import com.example.data.local.CafeDao
 import com.example.data.local.CafeTableEntity
 import com.example.data.local.ClosedSaleEntity
@@ -391,6 +393,55 @@ class CafeteriaRepository(
     suspend fun updateWallpaper(wallpaper: WallpaperOption) = settingsDataStore.updateWallpaper(wallpaper)
     suspend fun updateCurrency(currency: CurrencyOption) = settingsDataStore.updateCurrency(currency)
     suspend fun updateOwnerPin(pin: String) = settingsDataStore.updateOwnerPin(pin)
+    suspend fun updateAutoCheckUpdates(enabled: Boolean) = settingsDataStore.updateAutoCheckUpdates(enabled)
+
+    // Backup & Restore (JSON & CSV)
+    suspend fun captureBackupSnapshot(): CafeBackupSnapshot = mutationMutex.withLock {
+        CafeBackupSnapshot(
+            tables = dao.getAllTablesSnapshot(),
+            categories = dao.getAllCategoriesSnapshot(),
+            menuItems = dao.getAllMenuItemsSnapshot(),
+            orderItems = dao.getAllOrderItemsSnapshot(),
+            closedSales = dao.getAllClosedSalesSnapshot(),
+            soldItemLogs = dao.getAllSoldItemLogsSnapshot()
+        )
+    }
+
+    suspend fun exportBackupJson(): String = BackupManager.encodeJson(captureBackupSnapshot())
+
+    suspend fun exportBackupCsv(): String = BackupManager.encodeCsv(captureBackupSnapshot())
+
+    suspend fun importBackupJson(rawJson: String): Result<Int> = runCatching {
+        val snapshot = BackupManager.decodeJson(rawJson)
+        mutationMutex.withLock {
+            dao.replaceAllData(
+                tables = snapshot.tables,
+                categories = snapshot.categories,
+                menuItems = snapshot.menuItems,
+                orderItems = snapshot.orderItems,
+                closedSales = snapshot.closedSales,
+                soldItemLogs = snapshot.soldItemLogs
+            )
+        }
+        seeded = true
+        snapshot.totalRecordCount
+    }
+
+    suspend fun importBackupCsv(rawCsv: String): Result<Int> = runCatching {
+        val snapshot = BackupManager.decodeCsv(rawCsv)
+        mutationMutex.withLock {
+            dao.replaceAllData(
+                tables = snapshot.tables,
+                categories = snapshot.categories,
+                menuItems = snapshot.menuItems,
+                orderItems = snapshot.orderItems,
+                closedSales = snapshot.closedSales,
+                soldItemLogs = snapshot.soldItemLogs
+            )
+        }
+        seeded = true
+        snapshot.totalRecordCount
+    }
 
     fun buildReceiptText(
         table: CafeTableEntity,

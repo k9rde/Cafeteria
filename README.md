@@ -2,29 +2,24 @@
 
 <img src="docs/readme_icon.png" alt="شعار كافتيريا قصة كافيه" width="128" />
 
-# • كافتيريا • 
+# • كافتيريا •
 
 <p>
   <a href="https://github.com/k9rde/Cafeteria/releases/latest">
-    <img src="https://img.shields.io/badge/RELEASE-V1.1.0-2563EB?style=for-the-badge" alt="Release v1.1.0" />
+    <img src="https://img.shields.io/github/v/release/k9rde/Cafeteria?style=for-the-badge&color=2563EB" alt="Latest Release" />
   </a>
-  <a href="https://github.com/k9rde/Cafeteria/releases/download/latest/Cafeteria-POS.apk">
+  <a href="https://github.com/k9rde/Cafeteria/releases/latest/download/Cafeteria-POS.apk">
     <img src="https://img.shields.io/badge/DOWNLOAD-APK-D97706?style=for-the-badge&logo=android&logoColor=white" alt="Download APK" />
   </a>
   <a href="https://k9rde.github.io/Cafeteria/">
-    <img src="https://img.shields.io/badge/WEBSITE-GLASS_PAGE-0284C7?style=for-the-badge" alt="Website" />
+    <img src="https://img.shields.io/badge/WEBSITE-LIQUID_GLASS-0284C7?style=for-the-badge" alt="Website" />
   </a>
-  <img src="https://img.shields.io/badge/ANDROID-7.0%2B-16A34A?style=for-the-badge" alt="Android 7.0+" />
+  <img src="https://img.shields.io/badge/120Hz-SMOOTH-16A34A?style=for-the-badge" alt="120Hz Smooth" />
 </p>
 
-**إدارة الكافتيريا والمقاهي، بإحساس زجاجي فاخر. مصمم للسرعة. سلس بطبعه.**
+**إدارة الكافتيريا والمقاهي بإحساس Liquid Glass فاخر — مصمم للسرعة والسلاسة حتى 120Hz.**
 
-**نظام نقاط بيع (POS) متكامل للأندرويد والتابلت:** إدارة مباشرة للطاولات والأراكيل والمشروبات،  
-بواجهة زجاجية مستوحاة من iOS مع دعم كامل للغة العربية (RTL) وبدون أي تعقيد.
-
-بلا إعلانات. بلا اشتراكات. واجهة زجاجية بضبابية فورية، فواتير ضيافة أنيقة، وتحديثات مباشرة من داخل التطبيق دون حذف أي بيانات.
-
-**تجربة عصرية لإدارة الكافتيريا.**
+نظام نقاط بيع (POS) متكامل للأندرويد والتابلت لإدارة الطاولات، الأراكيل، المشروبات، الفواتير، والجرد اليومي بواجهة عربية كاملة (RTL) وتحديثات مباشرة من داخل التطبيق دون حذف أي بيانات.
 
 </div>
 
@@ -38,30 +33,22 @@
 
 ## التحميل المباشر (Download)
 
-- **صفحة التحميل الرسمية:** [k9rde.github.io/Cafeteria](https://k9rde.github.io/Cafeteria/)
-- **رابط التحميل المباشر للـ APK:** [Cafeteria-POS.apk (الإصدار 1.1.0)](https://github.com/k9rde/Cafeteria/releases/download/latest/Cafeteria-POS.apk)
+- **صفحة التحميل الرسمية:** [k9rde.github.io/Cafeteria/?v=1.1.0](https://k9rde.github.io/Cafeteria/?v=1.1.0)
+- **رابط التحميل المباشر للـ APK:** [Cafeteria-POS.apk](https://k9rde.github.io/Cafeteria/Cafeteria-POS.apk) • [GitHub Releases](https://github.com/k9rde/Cafeteria/releases/latest)
 
-> يدعم التطبيق **التحديث المباشر من الداخل** مع شريط تقدم التحميل وخيار *«التحديث الآن»* أو *«التحديث لاحقاً»* مع الحفاظ الكامل على جميع الطاولات والفواتير والمنيو والإعدادات.
-
----
-
-## أبرز المميزات (Features)
-
-- **لوحة الطاولات الحية:** متابعة فورية لحالة كل ميز (`فارغ`، `مشغول` بمؤقت حي، `بانتظار الحساب`) مع فلاتر سريعة وإضافة وتعديل وحذف ونقل الطاولات بنقرة واحدة.
-- **نظام طلبات سريع وفواتير ضيافة:** أقسام مخصصة للأراكيل والمشروبات الساخنة والباردة والحلويات مع شريط أصناف أفقي سريع، ملاحظات مخصصة، خصومات، ورسوم خدمة.
-- **فاتورة بشعار قصة كافيه:** معاينة منظمة للفاتورة مع شعار الكافتيريا وجدول الأصناف وإجمالي الحساب، مع إمكانية المشاركة أو الطباعة الفورية.
-- **تحكم فوري بالمظهر الزجاجي:** شرائح تحكم مباشرة بدرجة الشفافية (`Glass Opacity`)، شدة الضبابية (`Blur`)، الوضع الداكن والفاتح، و4 خلفيات زجاجية مخصصة.
-- **إدارة المالك والجرد اليومي:** حماية برمز `PIN` مكون من 4 أرقام، إدارة كاملة للأقسام والأصناف، تغيير العملة المحلية، وتقرير الجرد اليومي للأكثر مبيعاً مع تصفير الوردية.
-- **متجاوب للهواتف والأجهزة اللوحية:** عرض Split-Pane احترافي على التابلت، وانتقالات سلسة مخصصة للهواتف الذكية.
+> يدعم التطبيق **التحديث الداخلي المباشر** من خلال مصدرين (`GitHub Pages` + `GitHub Releases`) مع شريط تقدم حي وخيارات *«التحديث الآن»* أو *«التحديث لاحقاً»* مع الحفاظ التام على جميع الطاولات والفواتير.
 
 ---
 
-## التقنيات المستخدمة (Built With)
+## جدول المميزات (Features)
 
-- **Kotlin** & **Jetpack Compose** (Material Design 3)
-- **Room Database** & **Preferences DataStore** (تخزين محلي سريع وآمن)
-- **Coroutines & StateFlow** (أداء سلس واستجابة فورية)
-- **GitHub Actions & Pages** (بناء تلقائي للـ APK وتحديثات مباشرة داخل التطبيق)
+| الميزة | الوصف |
+| :--- | :--- |
+| **لوحة الطاولات الحية** | متابعة فورية لحالة كل ميز (`فارغ`، `مشغول` بمؤقت حي، `بانتظار الحساب`) مع الفلترة ونقل الميز بنقرة واحدة. |
+| **الطلبات السريعة والفاتورة** | أقسام للأراكيل والمشروبات والحلويات بشريط أصناف أفقي، ملاحظات، خصومات، وطباعة أو مشاركة فاتورة **قصة كافيه**. |
+| **التحكم الزجاجي الفوري** | شرائح مباشرة لضبط الشفافية والضبابية، الوضع الليلي والنهاري، 4 خلفيات مخصصة، وأداء فائق السلاسة `120Hz`. |
+| **الإعدادات والجرد والنسخ الاحتياطي** | حماية برمز `PIN`، إدارة المنيو والعملة، تقرير الجرد اليومي، وتصدير/استيراد النسخ الاحتياطي بصيغتي **JSON** و **CSV**. |
+| **التحديث المباشر بدون خروج** | مقارنة دلالية للإصدارات مع تجاوز التخزين المؤقت، سجل تغييرات واضح، وشريط تحميل مباشر داخل التطبيق. |
 
 ---
 
@@ -69,9 +56,9 @@
 
 <p>
   <a href="https://wa.me/9647746088000">
-    <img src="https://img.shields.io/badge/WhatsApp-تواصل_مباشر-25D366?style=for-the-badge&logo=whatsapp&logoColor=white" alt="WhatsApp" />
+    <img src="https://img.shields.io/badge/WhatsApp-%2B9647746088000-25D366?style=for-the-badge&logo=whatsapp&logoColor=white" alt="WhatsApp" />
   </a>
-  <a href="https://www.instagram.com/0nusn/">
+  <a href="https://instagram.com/0nusn">
     <img src="https://img.shields.io/badge/Instagram-@0nusn-E4405F?style=for-the-badge&logo=instagram&logoColor=white" alt="Instagram" />
   </a>
 </p>

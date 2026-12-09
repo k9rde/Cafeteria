@@ -56,7 +56,8 @@ data class AppSettingsState(
     val isDarkMode: Boolean = true,
     val wallpaper: WallpaperOption = WallpaperOption.ESPRESSO,
     val currency: CurrencyOption = CurrencyOption.IQD,
-    val ownerPin: String = ""
+    val ownerPin: String = "",
+    val autoCheckUpdates: Boolean = true
 )
 
 data class TopSoldItem(

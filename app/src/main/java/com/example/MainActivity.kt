@@ -1,6 +1,8 @@
 package com.example
 
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -63,6 +65,7 @@ import com.example.ui.theme.CafeteriaTheme
 import com.example.ui.viewmodel.CafeteriaViewModel
 import com.example.ui.viewmodel.CafeteriaViewModelFactory
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 
 class MainActivity : ComponentActivity() {
     private lateinit var updateManager: AppUpdateManager
@@ -70,6 +73,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        configureHighRefreshRate()
 
         val database = CafeteriaDatabase.getInstance(applicationContext)
         val settingsDataStore = SettingsDataStore(applicationContext)
@@ -92,7 +96,10 @@ class MainActivity : ComponentActivity() {
 
             LaunchedEffect(Unit) {
                 delay(1200L)
-                updateManager.checkForUpdates(manual = false)
+                val settings = settingsDataStore.settingsFlow.first()
+                if (settings.autoCheckUpdates) {
+                    updateManager.checkForUpdates(manual = false)
+                }
             }
 
             CafeteriaTheme(
@@ -113,6 +120,22 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         if (::updateManager.isInitialized) {
             updateManager.onHostResumed()
+        }
+    }
+
+    private fun configureHighRefreshRate() {
+        runCatching {
+            val activeDisplay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                display
+            } else {
+                @Suppress("DEPRECATION")
+                windowManager.defaultDisplay
+            } ?: return
+            val bestMode = activeDisplay.supportedModes.maxByOrNull { it.refreshRate } ?: return
+            window.attributes = window.attributes.apply {
+                preferredDisplayModeId = bestMode.modeId
+                preferredRefreshRate = bestMode.refreshRate
+            }
         }
     }
 }

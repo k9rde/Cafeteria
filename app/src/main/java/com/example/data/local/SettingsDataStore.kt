@@ -26,6 +26,7 @@ class SettingsDataStore(private val context: Context) {
         val WALLPAPER_KEY = stringPreferencesKey("wallpaper_key")
         val CURRENCY_CODE = stringPreferencesKey("currency_code")
         val OWNER_PIN = stringPreferencesKey("owner_pin")
+        val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
     }
 
     val settingsFlow: Flow<AppSettingsState> = context.settingsDataStore.data.map { prefs ->
@@ -35,7 +36,8 @@ class SettingsDataStore(private val context: Context) {
             isDarkMode = prefs[Keys.IS_DARK_MODE] ?: true,
             wallpaper = WallpaperOption.fromKey(prefs[Keys.WALLPAPER_KEY] ?: WallpaperOption.ESPRESSO.key),
             currency = CurrencyOption.fromCode(prefs[Keys.CURRENCY_CODE] ?: CurrencyOption.IQD.code),
-            ownerPin = prefs[Keys.OWNER_PIN] ?: ""
+            ownerPin = prefs[Keys.OWNER_PIN] ?: "",
+            autoCheckUpdates = prefs[Keys.AUTO_CHECK_UPDATES] ?: true
         )
     }
 
@@ -61,5 +63,9 @@ class SettingsDataStore(private val context: Context) {
 
     suspend fun updateOwnerPin(pin: String) {
         context.settingsDataStore.edit { it[Keys.OWNER_PIN] = pin.trim() }
+    }
+
+    suspend fun updateAutoCheckUpdates(enabled: Boolean) {
+        context.settingsDataStore.edit { it[Keys.AUTO_CHECK_UPDATES] = enabled }
     }
 }

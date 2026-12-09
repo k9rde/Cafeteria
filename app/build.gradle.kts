@@ -8,6 +8,16 @@ plugins {
   alias(libs.plugins.google.services)
 }
 
+val versionManifestFile = rootProject.file("docs/version.json")
+val manifestJson: Map<String, Any?> = if (versionManifestFile.exists()) {
+  @Suppress("UNCHECKED_CAST")
+  groovy.json.JsonSlurper().parse(versionManifestFile) as? Map<String, Any?> ?: emptyMap()
+} else {
+  emptyMap()
+}
+val dynamicVersionCode = (manifestJson["versionCode"] as? Number)?.toInt() ?: 2
+val dynamicVersionName = (manifestJson["versionName"] as? String)?.takeIf { it.isNotBlank() } ?: "1.1.0"
+
 android {
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
@@ -16,8 +26,8 @@ android {
     applicationId = "com.aistudio.cafeteriapos.kxrmzp"
     minSdk = 24
     targetSdk = 36
-    versionCode = 2
-    versionName = "1.1.0"
+    versionCode = dynamicVersionCode
+    versionName = dynamicVersionName
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

@@ -346,6 +346,48 @@ class CafeteriaViewModel(
             _events.emit(if (pin.isBlank()) "تم إلغاء قفل رمز PIN" else "تم حفظ رمز PIN للمالك")
         }
     }
+
+    fun updateAutoCheckUpdates(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.updateAutoCheckUpdates(enabled)
+        }
+    }
+
+    suspend fun generateBackupJson(): String = repository.exportBackupJson()
+
+    suspend fun generateBackupCsv(): String = repository.exportBackupCsv()
+
+    fun restoreBackupJson(rawJson: String) {
+        viewModelScope.launch {
+            repository.importBackupJson(rawJson)
+                .onSuccess { count ->
+                    _selectedTableId.value = null
+                    _events.emit("تمت استعادة النسخة الاحتياطية بنجاح ($count سجل)")
+                }
+                .onFailure { err ->
+                    _events.emit("تعذر استعادة ملف JSON: ${err.localizedMessage ?: "صيغة غير صالحة"}")
+                }
+        }
+    }
+
+    fun restoreBackupCsv(rawCsv: String) {
+        viewModelScope.launch {
+            repository.importBackupCsv(rawCsv)
+                .onSuccess { count ->
+                    _selectedTableId.value = null
+                    _events.emit("تمت استعادة ملف CSV بنجاح ($count سجل)")
+                }
+                .onFailure { err ->
+                    _events.emit("تعذر استعادة ملف CSV: ${err.localizedMessage ?: "صيغة غير صالحة"}")
+                }
+        }
+    }
+
+    fun notifyMessage(message: String) {
+        viewModelScope.launch {
+            _events.emit(message)
+        }
+    }
 }
 
 class CafeteriaViewModelFactory(

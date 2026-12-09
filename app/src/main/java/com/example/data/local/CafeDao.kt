@@ -139,4 +139,65 @@ interface CafeDao {
         clearSoldItemLogs()
         clearClosedSales()
     }
+
+    // Backup & Restore Snapshots
+    @Query("SELECT * FROM menu_categories ORDER BY sortOrder ASC, id ASC")
+    suspend fun getAllCategoriesSnapshot(): List<MenuCategoryEntity>
+
+    @Query("SELECT * FROM menu_items ORDER BY id ASC")
+    suspend fun getAllMenuItemsSnapshot(): List<MenuItemEntity>
+
+    @Query("SELECT * FROM order_items ORDER BY id ASC")
+    suspend fun getAllOrderItemsSnapshot(): List<OrderItemEntity>
+
+    @Query("SELECT * FROM closed_sales ORDER BY closedAtMillis DESC, id ASC")
+    suspend fun getAllClosedSalesSnapshot(): List<ClosedSaleEntity>
+
+    @Query("SELECT * FROM sold_item_logs ORDER BY id ASC")
+    suspend fun getAllSoldItemLogsSnapshot(): List<SoldItemLogEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertCategories(categories: List<MenuCategoryEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertOrderItems(items: List<OrderItemEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertClosedSales(sales: List<ClosedSaleEntity>)
+
+    @Query("DELETE FROM cafe_tables")
+    suspend fun clearAllTables()
+
+    @Query("DELETE FROM menu_categories")
+    suspend fun clearAllCategories()
+
+    @Query("DELETE FROM menu_items")
+    suspend fun clearAllMenuItems()
+
+    @Query("DELETE FROM order_items")
+    suspend fun clearAllOrderItems()
+
+    @Transaction
+    suspend fun replaceAllData(
+        tables: List<CafeTableEntity>,
+        categories: List<MenuCategoryEntity>,
+        menuItems: List<MenuItemEntity>,
+        orderItems: List<OrderItemEntity>,
+        closedSales: List<ClosedSaleEntity>,
+        soldItemLogs: List<SoldItemLogEntity>
+    ) {
+        clearSoldItemLogs()
+        clearClosedSales()
+        clearAllOrderItems()
+        clearAllMenuItems()
+        clearAllCategories()
+        clearAllTables()
+
+        if (tables.isNotEmpty()) insertTables(tables)
+        if (categories.isNotEmpty()) insertCategories(categories)
+        if (menuItems.isNotEmpty()) insertMenuItems(menuItems)
+        if (orderItems.isNotEmpty()) insertOrderItems(orderItems)
+        if (closedSales.isNotEmpty()) insertClosedSales(closedSales)
+        if (soldItemLogs.isNotEmpty()) insertSoldItemLogs(soldItemLogs)
+    }
 }

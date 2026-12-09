@@ -1,6 +1,10 @@
 package com.example.ui.screens
 
+import android.content.Context
+import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -27,14 +31,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -45,6 +52,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -57,7 +65,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -265,6 +281,7 @@ fun SettingsScreen(
                     1 -> item {
                         DailySalesSummarySection(
                             uiState = uiState,
+                            viewModel = viewModel,
                             onResetShiftClick = { showResetShiftDialog = true }
                         )
                     }
@@ -750,58 +767,87 @@ private fun AppearanceAndGeneralSection(
             borderColor = if (hasPendingUpdate) AmberGold.copy(alpha = 0.6f) else null,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(18.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    SquircleIconBadge(
-                        iconKey = "sparkles",
-                        accentColor = if (hasPendingUpdate) AmberGold else StatusAvailableGreen,
-                        size = 44.dp,
-                        iconSize = 22.dp
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = "تحديثات التطبيق",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        SquircleIconBadge(
+                            iconKey = "sparkles",
+                            accentColor = if (hasPendingUpdate) AmberGold else StatusAvailableGreen,
+                            size = 44.dp,
+                            iconSize = 22.dp
                         )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "تحديثات التطبيق",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                            )
+                            Text(
+                                text = "الإصدار الحالي: ${BuildConfig.VERSION_NAME} • يحفظ جميع البيانات عند التحديث",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.width(8.dp))
+
+                    Button(
+                        onClick = onCheckForUpdates,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (hasPendingUpdate) AmberGold else MaterialTheme.colorScheme.primary,
+                            contentColor = Color(0xFF1A1104)
+                        ),
+                        modifier = Modifier.testTag("check_updates_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SystemUpdate,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (hasPendingUpdate) "تحديث الآن" else "التحقق من التحديثات")
+                    }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("التحقق التلقائي من التحديثات", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            text = "الإصدار الحالي: ${BuildConfig.VERSION_NAME} • يحفظ جميع البيانات عند التحديث",
+                            text = "فحص وجود إصدار جديد تلقائياً عند فتح التطبيق",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                }
-
-                Spacer(Modifier.width(8.dp))
-
-                Button(
-                    onClick = onCheckForUpdates,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (hasPendingUpdate) AmberGold else MaterialTheme.colorScheme.primary,
-                        contentColor = Color(0xFF1A1104)
-                    ),
-                    modifier = Modifier.testTag("check_updates_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.SystemUpdate,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                    Switch(
+                        checked = settings.autoCheckUpdates,
+                        onCheckedChange = { viewModel.updateAutoCheckUpdates(it) },
+                        modifier = Modifier.testTag("auto_update_switch")
                     )
-                    Spacer(Modifier.width(6.dp))
-                    Text(if (hasPendingUpdate) "تحديث الآن" else "تحقق")
                 }
             }
         }
+
+        BackupAndRestoreCard(viewModel = viewModel)
 
         DeveloperContactCard()
     }
@@ -810,6 +856,7 @@ private fun AppearanceAndGeneralSection(
 @Composable
 private fun DailySalesSummarySection(
     uiState: CafeteriaUiState,
+    viewModel: CafeteriaViewModel,
     onResetShiftClick: () -> Unit
 ) {
     val summary = uiState.dailySummary
@@ -990,7 +1037,196 @@ private fun DailySalesSummarySection(
                 }
             }
         }
+
+        BackupAndRestoreCard(viewModel = viewModel)
     }
+}
+
+@Composable
+private fun BackupAndRestoreCard(
+    viewModel: CafeteriaViewModel
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val timestamp = remember { SimpleDateFormat("yyyyMMdd_HHmm", Locale.US) }
+
+    val exportJsonLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val ok = runCatching {
+                    val content = viewModel.generateBackupJson()
+                    writeTextToUri(context, uri, content)
+                }.isSuccess
+                viewModel.notifyMessage(
+                    if (ok) "تم تصدير النسخة الاحتياطية بصيغة JSON بنجاح" else "تعذر حفظ ملف JSON"
+                )
+            }
+        }
+    }
+
+    val exportCsvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val ok = runCatching {
+                    val content = viewModel.generateBackupCsv()
+                    writeTextToUri(context, uri, content)
+                }.isSuccess
+                viewModel.notifyMessage(
+                    if (ok) "تم تصدير النسخة الاحتياطية بصيغة CSV بنجاح" else "تعذر حفظ ملف CSV"
+                )
+            }
+        }
+    }
+
+    val importJsonLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val text = readTextFromUri(context, uri)
+                if (text != null) {
+                    viewModel.restoreBackupJson(text)
+                } else {
+                    viewModel.notifyMessage("تعذر قراءة ملف JSON المحدد")
+                }
+            }
+        }
+    }
+
+    val importCsvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val text = readTextFromUri(context, uri)
+                if (text != null) {
+                    viewModel.restoreBackupCsv(text)
+                } else {
+                    viewModel.notifyMessage("تعذر قراءة ملف CSV المحدد")
+                }
+            }
+        }
+    }
+
+    GlassCard(
+        shape = RoundedCornerShape(24.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                SquircleIconBadge(
+                    iconKey = "star",
+                    accentColor = StatusAvailableGreen,
+                    size = 40.dp,
+                    iconSize = 20.dp
+                )
+                Column {
+                    Text(
+                        text = "النسخ الاحتياطي واستعادة السجلات",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                    )
+                    Text(
+                        text = "تصدير واستيراد الطاولات والمنيو والمبيعات بصيغتي JSON و CSV",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = { exportJsonLauncher.launch("cafeteria-backup-${timestamp.format(Date())}.json") },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AmberGold,
+                        contentColor = Color(0xFF1A1104)
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("export_json_button")
+                ) {
+                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("تصدير JSON")
+                }
+
+                Button(
+                    onClick = { exportCsvLauncher.launch("cafeteria-backup-${timestamp.format(Date())}.csv") },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = StatusAvailableGreen,
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("export_csv_button")
+                ) {
+                    Icon(Icons.Rounded.Backup, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("تصدير CSV")
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = { importJsonLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("import_json_button")
+                ) {
+                    Icon(Icons.Rounded.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("استيراد JSON")
+                }
+
+                OutlinedButton(
+                    onClick = { importCsvLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "*/*")) },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("import_csv_button")
+                ) {
+                    Icon(Icons.Rounded.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("استيراد CSV")
+                }
+            }
+        }
+    }
+}
+
+private suspend fun writeTextToUri(context: Context, uri: Uri, content: String) = withContext(Dispatchers.IO) {
+    context.contentResolver.openOutputStream(uri)?.use { stream ->
+        stream.writer(Charsets.UTF_8).use { writer ->
+            writer.write(content)
+            writer.flush()
+        }
+    } ?: error("Failed to open output stream")
+}
+
+private suspend fun readTextFromUri(context: Context, uri: Uri): String? = withContext(Dispatchers.IO) {
+    runCatching {
+        context.contentResolver.openInputStream(uri)?.use { stream ->
+            stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        }
+    }.getOrNull()
 }
 
 @Composable

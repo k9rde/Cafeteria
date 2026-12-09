@@ -19,17 +19,22 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 
 data class AppUpdateInfo(
     val versionCode: Int,
     val versionName: String,
     val apkUrl: String,
-    val releaseNotes: String
+    val releaseNotes: String,
+    val releaseDate: String = "",
+    val apkSizeMb: String = "",
+    val changelogItems: List<String> = emptyList()
 )
 
 sealed interface AppUpdateState {
@@ -51,12 +56,55 @@ sealed interface AppUpdateState {
 class AppUpdateManager(private val context: Context) {
 
     companion object {
-        private const val RELEASE_VERSION_URL =
-            "https://github.com/k9rde/Cafeteria/releases/download/latest/version.json"
         private const val PAGES_VERSION_URL =
             "https://k9rde.github.io/Cafeteria/version.json"
+        private const val GITHUB_LATEST_RELEASE_API_URL =
+            "https://api.github.com/repos/k9rde/Cafeteria/releases/latest"
         private const val DEFAULT_APK_URL =
-            "https://github.com/k9rde/Cafeteria/releases/download/latest/Cafeteria-POS.apk"
+            "https://github.com/k9rde/Cafeteria/releases/latest/download/Cafeteria-POS.apk"
+        private const val DEFAULT_NOTES =
+            "تحسينات في الأداء والسلاسة وإصلاحات عامة دون حذف أي بيانات."
+
+        fun compareSemanticVersions(remoteVersion: String, localVersion: String): Int {
+            val remoteParts = parseVersionSegments(remoteVersion)
+            val localParts = parseVersionSegments(localVersion)
+            val maxLen = maxOf(remoteParts.size, localParts.size)
+            for (i in 0 until maxLen) {
+                val r = remoteParts.getOrElse(i) { 0 }
+                val l = localParts.getOrElse(i) { 0 }
+                if (r != l) return r.compareTo(l)
+            }
+            return 0
+        }
+
+        fun isNewerVersion(
+            remoteCode: Int,
+            remoteName: String,
+            localCode: Int = BuildConfig.VERSION_CODE,
+            localName: String = BuildConfig.VERSION_NAME
+        ): Boolean {
+            val semVerCmp = compareSemanticVersions(remoteName, localName)
+            if (semVerCmp > 0) return true
+            if (semVerCmp == 0 && remoteCode > localCode) return true
+            return false
+        }
+
+        fun appendCacheBustParam(rawUrl: String, timestamp: Long = System.currentTimeMillis()): String {
+            val separator = if ('?' in rawUrl) "&" else "?"
+            return "${rawUrl}${separator}t=${timestamp}"
+        }
+
+        private fun parseVersionSegments(version: String): List<Int> {
+            val normalized = version.trim()
+                .removePrefix("v")
+                .removePrefix("V")
+                .substringBefore('-')
+                .substringBefore('+')
+            if (normalized.isBlank()) return listOf(0)
+            return normalized.split('.').map { segment ->
+                segment.trim().takeWhile { it.isDigit() }.toIntOrNull() ?: 0
+            }
+        }
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -96,21 +144,23 @@ class AppUpdateManager(private val context: Context) {
         scope.launch {
             if (manual) {
                 _state.value = AppUpdateState.Checking
+                _isDialogVisible.value = true
             }
             val result = withContext(Dispatchers.IO) {
                 fetchLatestUpdateInfo()
             }
 
             result.onSuccess { remote ->
-                if (remote != null && remote.versionCode > BuildConfig.VERSION_CODE) {
+                if (remote != null && isNewerVersion(remote.versionCode, remote.versionName)) {
                     _postponedUpdate.value = remote
                     _state.value = AppUpdateState.Available(remote)
                     _isDialogVisible.value = true
                 } else {
                     _postponedUpdate.value = null
                     _state.value = if (manual) AppUpdateState.UpToDate else AppUpdateState.Idle
+                    if (manual) _isDialogVisible.value = true
                 }
-            }.onFailure { err ->
+            }.onFailure {
                 if (manual) {
                     _state.value = AppUpdateState.Error(
                         message = "تعذر الاتصال للتحقق من التحديثات. تأكد من توفر الإنترنت ثم حاول مجدداً.",
@@ -276,55 +326,150 @@ class AppUpdateManager(private val context: Context) {
     }
 
     private fun fetchLatestUpdateInfo(): Result<AppUpdateInfo?> {
-        val candidates = listOf(RELEASE_VERSION_URL, PAGES_VERSION_URL)
         var lastError: Exception? = null
-        var bestRemote: AppUpdateInfo? = null
+        var pagesCandidate: AppUpdateInfo? = null
 
-        for (baseUrl in candidates) {
-            try {
-                val urlWithCacheBust = "$baseUrl?t=${System.currentTimeMillis()}"
-                val conn = openFollowingRedirects(urlWithCacheBust, readTimeoutMs = 15_000)
-                try {
-                    val code = conn.responseCode
-                    if (code !in 200..299) {
-                        lastError = IllegalStateException("HTTP $code")
-                        continue
-                    }
-                    val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                    val json = JSONObject(body)
-                    val remoteCode = json.optInt("versionCode", 0)
-                    val remoteName = json.optString("versionName", "1.0")
-                    val apkUrl = json.optString("apkUrl", DEFAULT_APK_URL)
-                        .takeIf { it.startsWith("https://") } ?: DEFAULT_APK_URL
-                    val notes = json.optString(
-                        "releaseNotes",
-                        "تحسينات في الأداء والسلاسة وإصلاحات عامة دون حذف أي بيانات."
-                    )
-
-                    if (remoteCode > 0) {
-                        val parsed = AppUpdateInfo(
-                            versionCode = remoteCode,
-                            versionName = remoteName,
-                            apkUrl = apkUrl,
-                            releaseNotes = notes
-                        )
-                        if (bestRemote == null || parsed.versionCode > bestRemote.versionCode) {
-                            bestRemote = parsed
-                        }
-                    }
-                } finally {
-                    conn.disconnect()
-                }
-            } catch (e: Exception) {
-                lastError = e
+        // Primary Source: GitHub Pages docs/version.json (no-cache + timestamp)
+        try {
+            pagesCandidate = fetchFromPagesManifest()
+            if (pagesCandidate != null && isNewerVersion(pagesCandidate.versionCode, pagesCandidate.versionName)) {
+                return Result.success(pagesCandidate)
             }
+        } catch (e: Exception) {
+            lastError = e
         }
 
-        return if (bestRemote != null) {
-            Result.success(bestRemote)
+        // Secondary Fallback: GitHub Releases API (no-cache + timestamp)
+        try {
+            val githubCandidate = fetchFromGitHubReleasesApi()
+            if (githubCandidate != null) {
+                return Result.success(githubCandidate)
+            }
+        } catch (e: Exception) {
+            lastError = e
+        }
+
+        return if (pagesCandidate != null) {
+            Result.success(pagesCandidate)
         } else {
             Result.failure(lastError ?: IllegalStateException("Failed to check update"))
         }
+    }
+
+    private fun fetchFromPagesManifest(): AppUpdateInfo? {
+        val urlWithCacheBust = appendCacheBustParam(PAGES_VERSION_URL)
+        val conn = openFollowingRedirects(urlWithCacheBust, readTimeoutMs = 15_000)
+        try {
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                throw IllegalStateException("HTTP $code")
+            }
+            val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val json = JSONObject(body)
+            val remoteCode = json.optInt("versionCode", 0)
+            val remoteName = json.optString("versionName", "")
+                .removePrefix("v")
+                .removePrefix("V")
+                .trim()
+            if (remoteName.isBlank() && remoteCode <= 0) return null
+
+            val apkUrl = json.optString("apkUrl", DEFAULT_APK_URL)
+                .takeIf { it.startsWith("https://") } ?: DEFAULT_APK_URL
+            val notes = json.optString("releaseNotes", DEFAULT_NOTES)
+                .ifBlank { DEFAULT_NOTES }
+            val releaseDate = json.optString("releaseDate", "").trim()
+            val apkSizeMb = json.optString("apkSizeMb", "").trim()
+            val changelog = parseChangelogArray(json.optJSONArray("changelog"), notes)
+
+            return AppUpdateInfo(
+                versionCode = remoteCode,
+                versionName = remoteName.ifBlank { "1.0.0" },
+                apkUrl = apkUrl,
+                releaseNotes = notes,
+                releaseDate = releaseDate,
+                apkSizeMb = apkSizeMb,
+                changelogItems = changelog
+            )
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun fetchFromGitHubReleasesApi(): AppUpdateInfo? {
+        val urlWithCacheBust = appendCacheBustParam(GITHUB_LATEST_RELEASE_API_URL)
+        val conn = openFollowingRedirects(
+            urlWithCacheBust,
+            readTimeoutMs = 15_000,
+            acceptHeader = "application/vnd.github+json"
+        )
+        try {
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                throw IllegalStateException("GitHub API HTTP $code")
+            }
+            val bodyText = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val json = JSONObject(bodyText)
+            val rawTag = json.optString("tag_name", "").trim()
+            val cleanVersion = rawTag.removePrefix("v").removePrefix("V").trim()
+            if (cleanVersion.isBlank()) return null
+
+            val publishedAt = json.optString("published_at", "").take(10)
+            val rawNotes = json.optString("body", "").trim()
+
+            var apkAssetUrl: String? = null
+            var apkAssetBytes = 0L
+            val assets = json.optJSONArray("assets")
+            if (assets != null) {
+                for (i in 0 until assets.length()) {
+                    val asset = assets.optJSONObject(i) ?: continue
+                    val name = asset.optString("name", "")
+                    if (name.endsWith(".apk", ignoreCase = true)) {
+                        apkAssetUrl = asset.optString("browser_download_url", "").takeIf { it.startsWith("https://") }
+                        apkAssetBytes = asset.optLong("size", 0L)
+                        break
+                    }
+                }
+            }
+
+            val sizeLabel = if (apkAssetBytes > 0L) {
+                String.format(Locale.US, "%.1f MB", apkAssetBytes / (1024f * 1024f))
+            } else {
+                ""
+            }
+            val notes = rawNotes.ifBlank { DEFAULT_NOTES }
+            val bullets = rawNotes.lines()
+                .map { it.trim().removePrefix("-").removePrefix("*").removePrefix("•").trim() }
+                .filter { it.isNotBlank() && !it.startsWith("**Full Changelog**") }
+                .ifEmpty { listOf(DEFAULT_NOTES) }
+
+            return AppUpdateInfo(
+                versionCode = 0,
+                versionName = cleanVersion,
+                apkUrl = apkAssetUrl ?: DEFAULT_APK_URL,
+                releaseNotes = notes,
+                releaseDate = publishedAt,
+                apkSizeMb = sizeLabel,
+                changelogItems = bullets.take(6)
+            )
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun parseChangelogArray(array: JSONArray?, fallbackNotes: String): List<String> {
+        if (array != null && array.length() > 0) {
+            val items = buildList {
+                for (i in 0 until array.length()) {
+                    val text = array.optString(i, "").trim()
+                    if (text.isNotBlank()) add(text)
+                }
+            }
+            if (items.isNotEmpty()) return items
+        }
+        return fallbackNotes.lines()
+            .map { it.trim().removePrefix("-").removePrefix("*").removePrefix("•").trim() }
+            .filter { it.isNotBlank() }
+            .ifEmpty { listOf(DEFAULT_NOTES) }
     }
 
     private suspend fun downloadApkWithProgress(
@@ -332,12 +477,14 @@ class AppUpdateManager(private val context: Context) {
         onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit
     ): File {
         val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
-        val tempFile = File(updatesDir, "cafeteria-update-${info.versionCode}.tmp")
-        val targetFile = File(updatesDir, "cafeteria-update-${info.versionCode}.apk")
+        val fileTag = info.versionName.replace(Regex("[^0-9A-Za-z._-]"), "_")
+        val tempFile = File(updatesDir, "cafeteria-update-$fileTag.tmp")
+        val targetFile = File(updatesDir, "cafeteria-update-$fileTag.apk")
         if (tempFile.exists()) tempFile.delete()
         if (targetFile.exists()) targetFile.delete()
 
-        val conn = openFollowingRedirects(info.apkUrl, readTimeoutMs = 35_000)
+        val freshApkUrl = appendCacheBustParam(info.apkUrl)
+        val conn = openFollowingRedirects(freshApkUrl, readTimeoutMs = 35_000)
         try {
             val statusCode = conn.responseCode
             if (statusCode !in 200..299) {
@@ -396,14 +543,23 @@ class AppUpdateManager(private val context: Context) {
         }.getOrDefault(false)
     }
 
-    private fun openFollowingRedirects(startUrl: String, readTimeoutMs: Int): HttpURLConnection {
+    private fun openFollowingRedirects(
+        startUrl: String,
+        readTimeoutMs: Int,
+        acceptHeader: String = "*/*"
+    ): HttpURLConnection {
         var currentUrl = URL(startUrl)
         repeat(6) {
             val conn = (currentUrl.openConnection() as HttpURLConnection).apply {
                 instanceFollowRedirects = false
+                useCaches = false
+                defaultUseCaches = false
                 connectTimeout = 12_000
                 readTimeout = readTimeoutMs
-                setRequestProperty("Accept", "*/*")
+                setRequestProperty("Accept", acceptHeader)
+                setRequestProperty("Cache-Control", "no-cache, no-store, must-revalidate")
+                setRequestProperty("Pragma", "no-cache")
+                setRequestProperty("Expires", "0")
                 setRequestProperty("User-Agent", "CafeteriaPOS/${BuildConfig.VERSION_NAME}")
             }
             val code = conn.responseCode
