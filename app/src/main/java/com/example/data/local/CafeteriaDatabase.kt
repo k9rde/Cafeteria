@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [
@@ -14,13 +16,19 @@ import androidx.room.RoomDatabase
         ClosedSaleEntity::class,
         SoldItemLogEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class CafeteriaDatabase : RoomDatabase() {
     abstract fun cafeDao(): CafeDao
 
     companion object {
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE cafe_tables ADD COLUMN reservedForName TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         @Volatile
         private var INSTANCE: CafeteriaDatabase? = null
 
@@ -30,7 +38,10 @@ abstract class CafeteriaDatabase : RoomDatabase() {
                     context.applicationContext,
                     CafeteriaDatabase::class.java,
                     "cafeteria_pos.db"
-                ).build().also { INSTANCE = it }
+                )
+                    .addMigrations(MIGRATION_1_2)
+                    .build()
+                    .also { INSTANCE = it }
             }
         }
     }

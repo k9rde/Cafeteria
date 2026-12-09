@@ -160,14 +160,46 @@ class CafeteriaRepository(
         dao.deleteTableById(tableId)
     }
 
-    suspend fun toggleReserved(tableId: Int) = mutationMutex.withLock {
+    suspend fun toggleReserved(tableId: Int, reservedForName: String = "") = mutationMutex.withLock {
         val table = dao.getTableById(tableId) ?: return@withLock
-        val nextStatus = when (table.statusEnum) {
-            TableStatus.AVAILABLE -> TableStatus.RESERVED
-            TableStatus.RESERVED -> TableStatus.AVAILABLE
-            TableStatus.OCCUPIED -> TableStatus.OCCUPIED
+        when (table.statusEnum) {
+            TableStatus.AVAILABLE -> dao.updateTable(
+                table.copy(
+                    status = TableStatus.RESERVED.name,
+                    reservedForName = reservedForName.trim()
+                )
+            )
+            TableStatus.RESERVED -> dao.updateTable(
+                table.copy(
+                    status = TableStatus.AVAILABLE.name,
+                    reservedForName = ""
+                )
+            )
+            TableStatus.OCCUPIED -> Unit
         }
-        dao.updateTable(table.copy(status = nextStatus.name))
+    }
+
+    suspend fun reserveTable(tableId: Int, reservedForName: String) = mutationMutex.withLock {
+        val table = dao.getTableById(tableId) ?: return@withLock
+        if (table.statusEnum == TableStatus.OCCUPIED) return@withLock
+        dao.updateTable(
+            table.copy(
+                status = TableStatus.RESERVED.name,
+                reservedForName = reservedForName.trim()
+            )
+        )
+    }
+
+    suspend fun cancelReservation(tableId: Int) = mutationMutex.withLock {
+        val table = dao.getTableById(tableId) ?: return@withLock
+        if (table.statusEnum == TableStatus.RESERVED) {
+            dao.updateTable(
+                table.copy(
+                    status = TableStatus.AVAILABLE.name,
+                    reservedForName = ""
+                )
+            )
+        }
     }
 
     // Order Operations
@@ -222,7 +254,8 @@ class CafeteriaRepository(
                             status = TableStatus.AVAILABLE.name,
                             occupiedSinceMillis = null,
                             discountPercent = 0.0,
-                            serviceCharge = 0.0
+                            serviceCharge = 0.0,
+                            reservedForName = ""
                         )
                     )
                 }
@@ -258,7 +291,8 @@ class CafeteriaRepository(
                 status = fromTable.status,
                 occupiedSinceMillis = fromTable.occupiedSinceMillis ?: System.currentTimeMillis(),
                 discountPercent = fromTable.discountPercent,
-                serviceCharge = fromTable.serviceCharge
+                serviceCharge = fromTable.serviceCharge,
+                reservedForName = fromTable.reservedForName
             )
         )
         dao.updateTable(
@@ -266,7 +300,8 @@ class CafeteriaRepository(
                 status = TableStatus.AVAILABLE.name,
                 occupiedSinceMillis = null,
                 discountPercent = 0.0,
-                serviceCharge = 0.0
+                serviceCharge = 0.0,
+                reservedForName = ""
             )
         )
         true
@@ -281,7 +316,8 @@ class CafeteriaRepository(
                     status = TableStatus.AVAILABLE.name,
                     occupiedSinceMillis = null,
                     discountPercent = 0.0,
-                    serviceCharge = 0.0
+                    serviceCharge = 0.0,
+                    reservedForName = ""
                 )
             )
             return@withLock true
@@ -322,7 +358,8 @@ class CafeteriaRepository(
                 status = TableStatus.AVAILABLE.name,
                 occupiedSinceMillis = null,
                 discountPercent = 0.0,
-                serviceCharge = 0.0
+                serviceCharge = 0.0,
+                reservedForName = ""
             )
         )
         true
@@ -455,6 +492,9 @@ class CafeteriaRepository(
         return buildString {
             appendLine("══════════ قصة كافيه ══════════")
             appendLine("الطاولة: ${table.name}")
+            if (table.reservedForName.isNotBlank()) {
+                appendLine("باسم: ${table.reservedForName}")
+            }
             appendLine("التاريخ: ${timeFormat.format(Date())}")
             appendLine("────────────────────────────────")
             items.forEach { item ->

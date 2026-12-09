@@ -41,6 +41,7 @@ object BackupManager {
                         if (t.occupiedSinceMillis != null) put("occupiedSinceMillis", t.occupiedSinceMillis)
                         put("discountPercent", t.discountPercent)
                         put("serviceCharge", t.serviceCharge)
+                        put("reservedForName", t.reservedForName)
                     })
                 }
             })
@@ -135,7 +136,8 @@ object BackupManager {
                     null
                 },
                 discountPercent = obj.optDouble("discountPercent", 0.0),
-                serviceCharge = obj.optDouble("serviceCharge", 0.0)
+                serviceCharge = obj.optDouble("serviceCharge", 0.0),
+                reservedForName = obj.optString("reservedForName", "")
             )
         }
 
@@ -213,7 +215,7 @@ object BackupManager {
             append('\uFEFF')
             appendLine("section,c1,c2,c3,c4,c5,c6,c7,c8,c9")
             snapshot.tables.forEach { t ->
-                appendCsvRow("TABLE", t.id, t.name, t.sortOrder, t.status, t.occupiedSinceMillis ?: "", t.discountPercent, t.serviceCharge)
+                appendCsvRow("TABLE", t.id, t.name, t.sortOrder, t.status, t.occupiedSinceMillis ?: "", t.discountPercent, t.serviceCharge, t.reservedForName)
             }
             snapshot.categories.forEach { c ->
                 appendCsvRow("CATEGORY", c.id, c.name, c.iconKey, c.colorHex, c.sortOrder)
@@ -261,7 +263,8 @@ object BackupManager {
                         status = cols[4].ifBlank { TableStatus.AVAILABLE.name },
                         occupiedSinceMillis = cols[5].toLongOrNull(),
                         discountPercent = cols[6].toDoubleOrNull() ?: 0.0,
-                        serviceCharge = cols[7].toDoubleOrNull() ?: 0.0
+                        serviceCharge = cols[7].toDoubleOrNull() ?: 0.0,
+                        reservedForName = cols.getOrNull(8)?.trim() ?: ""
                     )
                     recognizedRows++
                 }

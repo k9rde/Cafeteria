@@ -12,7 +12,8 @@ data class CafeTableEntity(
     val status: String = TableStatus.AVAILABLE.name,
     val occupiedSinceMillis: Long? = null,
     val discountPercent: Double = 0.0,
-    val serviceCharge: Double = 0.0
+    val serviceCharge: Double = 0.0,
+    val reservedForName: String = ""
 ) {
     val statusEnum: TableStatus
         get() = runCatching {

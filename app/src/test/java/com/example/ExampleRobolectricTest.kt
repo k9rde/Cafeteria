@@ -175,23 +175,64 @@ class ExampleRobolectricTest {
     }
 
     @Test
-    fun `reserved table toggles cleanly and becomes occupied when order added`() = runTest {
+    fun `reserved table stores customer name preserves on transfer clears on cancel or checkout and backs up`() = runTest {
         repository.ensureSeeded()
-        val table1 = repository.tablesFlow.first().first()
+        val tables = repository.tablesFlow.first()
+        val table1 = tables[0]
+        val table2 = tables[1]
         val item = repository.menuItemsFlow.first().first()
 
-        // Reserve table
-        repository.toggleReserved(table1.id)
-        assertEquals(TableStatus.RESERVED, repository.tablesFlow.first().first { it.id == table1.id }.statusEnum)
+        // Reserve table with customer name
+        repository.reserveTable(table1.id, "  أبو علي  ")
+        var updated1 = repository.tablesFlow.first().first { it.id == table1.id }
+        assertEquals(TableStatus.RESERVED, updated1.statusEnum)
+        assertEquals("أبو علي", updated1.reservedForName)
 
-        // Cancel reservation back to AVAILABLE
-        repository.toggleReserved(table1.id)
-        assertEquals(TableStatus.AVAILABLE, repository.tablesFlow.first().first { it.id == table1.id }.statusEnum)
+        // JSON and CSV backup preserve reservedForName
+        val jsonBackup = repository.exportBackupJson()
+        val csvBackup = repository.exportBackupCsv()
 
-        // Reserve again and add menu item -> should move to OCCUPIED
-        repository.toggleReserved(table1.id)
+        // Cancel reservation back to AVAILABLE clears name
+        repository.cancelReservation(table1.id)
+        updated1 = repository.tablesFlow.first().first { it.id == table1.id }
+        assertEquals(TableStatus.AVAILABLE, updated1.statusEnum)
+        assertEquals("", updated1.reservedForName)
+
+        // Restore from JSON and CSV restores reservedForName
+        assertTrue(repository.importBackupJson(jsonBackup).isSuccess)
+        updated1 = repository.tablesFlow.first().first { it.id == table1.id }
+        assertEquals(TableStatus.RESERVED, updated1.statusEnum)
+        assertEquals("أبو علي", updated1.reservedForName)
+
+        repository.cancelReservation(table1.id)
+        assertTrue(repository.importBackupCsv(csvBackup).isSuccess)
+        updated1 = repository.tablesFlow.first().first { it.id == table1.id }
+        assertEquals(TableStatus.RESERVED, updated1.statusEnum)
+        assertEquals("أبو علي", updated1.reservedForName)
+
+        // Adding menu item moves table to OCCUPIED while keeping reservedForName
         repository.addMenuItemToTable(table1.id, item)
-        assertEquals(TableStatus.OCCUPIED, repository.tablesFlow.first().first { it.id == table1.id }.statusEnum)
+        updated1 = repository.tablesFlow.first().first { it.id == table1.id }
+        assertEquals(TableStatus.OCCUPIED, updated1.statusEnum)
+        assertEquals("أبو علي", updated1.reservedForName)
+
+        // Receipt includes customer name
+        val orderItems = repository.allOrderItemsFlow.first().filter { it.tableId == table1.id }
+        val receipt = repository.buildReceiptText(updated1, orderItems, CurrencyOption.IQD)
+        assertTrue(receipt.contains("باسم: أبو علي"))
+
+        // Transferring table moves reservedForName to destination and clears source
+        assertTrue(repository.transferTable(table1.id, table2.id))
+        updated1 = repository.tablesFlow.first().first { it.id == table1.id }
+        val updated2 = repository.tablesFlow.first().first { it.id == table2.id }
+        assertEquals("", updated1.reservedForName)
+        assertEquals("أبو علي", updated2.reservedForName)
+
+        // Checkout clears reservedForName
+        assertTrue(repository.checkoutAndClearTable(table2.id))
+        val cleared2 = repository.tablesFlow.first().first { it.id == table2.id }
+        assertEquals(TableStatus.AVAILABLE, cleared2.statusEnum)
+        assertEquals("", cleared2.reservedForName)
     }
 
     @Test

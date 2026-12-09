@@ -224,9 +224,22 @@ class CafeteriaViewModel(
         }
     }
 
-    fun toggleReserved(tableId: Int) {
+    fun reserveTable(tableId: Int, reservedForName: String) {
         viewModelScope.launch {
-            repository.toggleReserved(tableId)
+            repository.reserveTable(tableId, reservedForName)
+            val clean = reservedForName.trim()
+            if (clean.isNotEmpty()) {
+                _events.emit("تم حجز الميز باسم $clean")
+            } else {
+                _events.emit("تم حجز الميز")
+            }
+        }
+    }
+
+    fun cancelReservation(tableId: Int) {
+        viewModelScope.launch {
+            repository.cancelReservation(tableId)
+            _events.emit("تم إلغاء الحجز")
         }
     }
 

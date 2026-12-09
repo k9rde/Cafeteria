@@ -11,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -94,6 +95,30 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
 
+private enum class UpdateDialogStep {
+    IDLE,
+    CHECKING,
+    UP_TO_DATE,
+    AVAILABLE,
+    DOWNLOADING,
+    NEEDS_PERMISSION,
+    READY_TO_INSTALL,
+    SIGNATURE_MISMATCH,
+    ERROR
+}
+
+private fun AppUpdateState.toDialogStep(): UpdateDialogStep = when (this) {
+    AppUpdateState.Idle -> UpdateDialogStep.IDLE
+    AppUpdateState.Checking -> UpdateDialogStep.CHECKING
+    AppUpdateState.UpToDate -> UpdateDialogStep.UP_TO_DATE
+    is AppUpdateState.Available -> UpdateDialogStep.AVAILABLE
+    is AppUpdateState.Downloading -> UpdateDialogStep.DOWNLOADING
+    is AppUpdateState.NeedsInstallPermission -> UpdateDialogStep.NEEDS_PERMISSION
+    is AppUpdateState.ReadyToInstall -> UpdateDialogStep.READY_TO_INSTALL
+    is AppUpdateState.SignatureMismatch -> UpdateDialogStep.SIGNATURE_MISMATCH
+    is AppUpdateState.Error -> UpdateDialogStep.ERROR
+}
+
 @Composable
 fun AppUpdateDialog(
     visible: Boolean,
@@ -107,6 +132,27 @@ fun AppUpdateDialog(
     onRetryCheck: () -> Unit
 ) {
     val shouldShow = visible && updateState !is AppUpdateState.Idle
+    var lastActiveState by remember { mutableStateOf(updateState) }
+    if (updateState !is AppUpdateState.Idle) {
+        lastActiveState = updateState
+    }
+    var lastAvailable by remember { mutableStateOf<AppUpdateState.Available?>(null) }
+    var lastDownloading by remember { mutableStateOf<AppUpdateState.Downloading?>(null) }
+    var lastReady by remember { mutableStateOf<AppUpdateState.ReadyToInstall?>(null) }
+    var lastMismatch by remember { mutableStateOf<AppUpdateState.SignatureMismatch?>(null) }
+    var lastError by remember { mutableStateOf<AppUpdateState.Error?>(null) }
+
+    when (updateState) {
+        is AppUpdateState.Available -> lastAvailable = updateState
+        is AppUpdateState.Downloading -> lastDownloading = updateState
+        is AppUpdateState.ReadyToInstall -> lastReady = updateState
+        is AppUpdateState.SignatureMismatch -> lastMismatch = updateState
+        is AppUpdateState.Error -> lastError = updateState
+        else -> Unit
+    }
+
+    val renderState = if (updateState !is AppUpdateState.Idle) updateState else lastActiveState
+    val currentStep = renderState.toDialogStep()
 
     BackHandler(enabled = shouldShow && updateState !is AppUpdateState.Downloading) {
         onPostpone()
@@ -152,15 +198,16 @@ fun AppUpdateDialog(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                 AnimatedContent(
-                    targetState = updateState,
+                    targetState = currentStep,
+                    transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
                     label = "update_dialog_content"
-                ) { state ->
+                ) { targetStep ->
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        when (state) {
-                            AppUpdateState.Checking -> {
+                        when (targetStep) {
+                            UpdateDialogStep.CHECKING -> {
                                 UpdateHeaderBanner(
                                     statusText = "جاري التحقق من التحديثات...",
                                     installedVersion = BuildConfig.VERSION_NAME
@@ -173,7 +220,7 @@ fun AppUpdateDialog(
                                 }
                             }
 
-                            AppUpdateState.UpToDate -> {
+                            UpdateDialogStep.UP_TO_DATE -> {
                                 UpdateHeaderBanner(
                                     statusText = "تطبيقك محدّث بالكامل",
                                     installedVersion = BuildConfig.VERSION_NAME
@@ -208,7 +255,8 @@ fun AppUpdateDialog(
                                 }
                             }
 
-                            is AppUpdateState.Available -> {
+                            UpdateDialogStep.AVAILABLE -> {
+                                val state = (updateState as? AppUpdateState.Available) ?: lastAvailable ?: return@Column
                                 UpdateHeaderBanner(
                                     statusText = "يتوفر تحديث جديد للتطبيق",
                                     installedVersion = BuildConfig.VERSION_NAME
@@ -273,7 +321,8 @@ fun AppUpdateDialog(
                                 }
                             }
 
-                            is AppUpdateState.Downloading -> {
+                            UpdateDialogStep.DOWNLOADING -> {
+                                val state = (updateState as? AppUpdateState.Downloading) ?: lastDownloading ?: return@Column
                                 UpdateHeaderBanner(
                                     statusText = "جاري تنزيل التحديث...",
                                     installedVersion = BuildConfig.VERSION_NAME
@@ -399,7 +448,7 @@ fun AppUpdateDialog(
                                 }
                             }
 
-                            is AppUpdateState.NeedsInstallPermission -> {
+                            UpdateDialogStep.NEEDS_PERMISSION -> {
                                 UpdateHeaderBanner(
                                     statusText = "السماح بتثبيت التحديث",
                                     installedVersion = BuildConfig.VERSION_NAME
@@ -441,7 +490,8 @@ fun AppUpdateDialog(
                                 }
                             }
 
-                            is AppUpdateState.ReadyToInstall -> {
+                            UpdateDialogStep.READY_TO_INSTALL -> {
+                                val state = (updateState as? AppUpdateState.ReadyToInstall) ?: lastReady ?: return@Column
                                 UpdateHeaderBanner(
                                     statusText = "التحديث جاهز للتثبيت",
                                     installedVersion = BuildConfig.VERSION_NAME
@@ -480,7 +530,8 @@ fun AppUpdateDialog(
                                 }
                             }
 
-                            is AppUpdateState.SignatureMismatch -> {
+                            UpdateDialogStep.SIGNATURE_MISMATCH -> {
+                                val state = (updateState as? AppUpdateState.SignatureMismatch) ?: lastMismatch ?: return@Column
                                 val scope = rememberCoroutineScope()
                                 var savedSuccessfully by remember(state.apkFile.absolutePath) {
                                     mutableStateOf<Boolean?>(null)
@@ -567,7 +618,8 @@ fun AppUpdateDialog(
                                 }
                             }
 
-                            is AppUpdateState.Error -> {
+                            UpdateDialogStep.ERROR -> {
+                                val state = (updateState as? AppUpdateState.Error) ?: lastError ?: return@Column
                                 UpdateHeaderBanner(
                                     statusText = "تعذر إكمال التحديث",
                                     installedVersion = BuildConfig.VERSION_NAME
@@ -623,7 +675,7 @@ fun AppUpdateDialog(
                                 }
                             }
 
-                            AppUpdateState.Idle -> Unit
+                            UpdateDialogStep.IDLE -> Unit
                         }
                     }
                 }

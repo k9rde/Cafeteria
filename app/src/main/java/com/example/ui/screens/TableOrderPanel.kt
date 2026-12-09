@@ -24,9 +24,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.EventSeat
 import androidx.compose.material.icons.rounded.Percent
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.SwapHoriz
@@ -79,7 +81,8 @@ fun TableOrderPanel(
     onIncrementOrderItem: (Int) -> Unit,
     onDecrementOrderItem: (Int) -> Unit,
     onUpdateOrderNote: (Int, String) -> Unit,
-    onToggleReserved: () -> Unit,
+    onReserveTable: (String) -> Unit,
+    onCancelReservation: () -> Unit,
     onUpdateCharges: (Double, Double) -> Unit,
     onTransferTable: (Int) -> Unit,
     onCheckoutTable: () -> Unit,
@@ -102,6 +105,7 @@ fun TableOrderPanel(
     var showTransferDialog by remember(table.id) { mutableStateOf(false) }
     var receiptToPreview by remember(table.id) { mutableStateOf<String?>(null) }
     var showCheckoutDialog by remember(table.id) { mutableStateOf(false) }
+    var showReserveDialog by remember(table.id) { mutableStateOf(false) }
 
     val subtotal = orderItems.sumOf { it.lineTotal }
     val discountAmount = subtotal * (table.discountPercent / 100.0)
@@ -161,6 +165,67 @@ fun TableOrderPanel(
                             )
                             StatusGlassBadge(status = table.statusEnum)
                         }
+                        if (table.reservedForName.isNotBlank()) {
+                            val canEditReservation = table.statusEnum == TableStatus.RESERVED
+                            if (canEditReservation) {
+                                Surface(
+                                    onClick = { showReserveDialog = true },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = StatusReservedBlue.copy(alpha = 0.14f),
+                                    modifier = Modifier
+                                        .padding(top = 4.dp)
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("edit_reserved_name_button")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Person,
+                                            contentDescription = null,
+                                            tint = StatusReservedBlue,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = "محجوز باسم: ${table.reservedForName}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = StatusReservedBlue,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Rounded.Edit,
+                                            contentDescription = "تعديل اسم الحجز",
+                                            tint = StatusReservedBlue,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                    }
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier.padding(top = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Person,
+                                        contentDescription = null,
+                                        tint = StatusReservedBlue,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = "باسم: ${table.reservedForName}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = StatusReservedBlue,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
                         if (table.occupiedSinceMillis != null) {
                             LiveElapsedTimerText(sinceMillis = table.occupiedSinceMillis)
                         }
@@ -170,7 +235,13 @@ fun TableOrderPanel(
                 if (orderItems.isEmpty() && (table.statusEnum == TableStatus.AVAILABLE || table.statusEnum == TableStatus.RESERVED)) {
                     val isReserved = table.statusEnum == TableStatus.RESERVED
                     Surface(
-                        onClick = onToggleReserved,
+                        onClick = {
+                            if (isReserved) {
+                                onCancelReservation()
+                            } else {
+                                showReserveDialog = true
+                            }
+                        },
                         shape = CircleShape,
                         color = if (isReserved) StatusReservedBlue.copy(alpha = 0.24f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                         border = BorderStroke(
@@ -609,6 +680,14 @@ fun TableOrderPanel(
             currency = currency,
             onDismiss = { showCheckoutDialog = false },
             onConfirmCheckout = onCheckoutTable
+        )
+    }
+
+    if (showReserveDialog) {
+        ReserveTableDialog(
+            table = table,
+            onDismiss = { showReserveDialog = false },
+            onConfirmReserve = onReserveTable
         )
     }
 }
