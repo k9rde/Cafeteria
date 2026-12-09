@@ -123,10 +123,12 @@ jobs:
         run: |
           if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
             printf '%s' "$DEBUG_KEYSTORE_BASE64" | base64 -d > debug.keystore
+            HAS_PERSISTENT_DEBUG=true
           elif [ -f debug.keystore.base64 ]; then
             base64 -d debug.keystore.base64 > debug.keystore
+            HAS_PERSISTENT_DEBUG=true
           else
-            echo "::warning::No DEBUG_KEYSTORE_BASE64 or debug.keystore.base64 found; generating an ephemeral debug keystore (may break in-place APK updates)."
+            HAS_PERSISTENT_DEBUG=false
             keytool -genkeypair -v -keystore debug.keystore \
               -storepass android -alias androiddebugkey -keypass android \
               -keyalg RSA -keysize 2048 -validity 10000 \
@@ -143,32 +145,47 @@ jobs:
             echo "has_release_keystore=true" >> "$GITHUB_OUTPUT"
             echo "release_store_pass=$STORE_PASSWORD" >> "$GITHUB_OUTPUT"
             echo "release_key_pass=$KEY_PASSWORD" >> "$GITHUB_OUTPUT"
+          elif [ "$HAS_PERSISTENT_DEBUG" = "true" ]; then
+            cp debug.keystore my-upload-key.jks
+            keytool -changealias -alias androiddebugkey -destalias "upload" \
+              -keystore my-upload-key.jks -storepass android -keypass android
+            echo "has_release_keystore=false" >> "$GITHUB_OUTPUT"
+            echo "release_store_pass=android" >> "$GITHUB_OUTPUT"
+            echo "release_key_pass=android" >> "$GITHUB_OUTPUT"
           else
             EPHEMERAL_PASS=$(openssl rand -hex 16)
             echo "::add-mask::$EPHEMERAL_PASS"
             keytool -genkeypair -v -keystore my-upload-key.jks \
               -storepass "$EPHEMERAL_PASS" -alias upload -keypass "$EPHEMERAL_PASS" \
               -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Cafeteria Upload,O=Cafeteria,C=IQ"
+              -dname "CN=Cafeteria Release,O=Cafeteria,C=IQ"
             echo "has_release_keystore=false" >> "$GITHUB_OUTPUT"
             echo "release_store_pass=$EPHEMERAL_PASS" >> "$GITHUB_OUTPUT"
             echo "release_key_pass=$EPHEMERAL_PASS" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Build Dual Android Artifacts (APK and Signed AAB)
+      - name: Build Dual Android Artifacts (Release APK and Signed AAB)
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
           STORE_PASSWORD: ${{ steps.signing.outputs.release_store_pass }}
           KEY_PASSWORD: ${{ steps.signing.outputs.release_key_pass }}
         run: |
-          if [ "${{ steps.signing.outputs.has_release_keystore }}" = "true" ]; then
-            gradle assembleRelease bundleRelease --no-daemon --no-build-cache
-            cp app/build/outputs/apk/release/app-release.apk Cafeteria-POS.apk
-          else
-            gradle assembleDebug bundleRelease --no-daemon --no-build-cache
-            cp app/build/outputs/apk/debug/app-debug.apk Cafeteria-POS.apk
-          fi
+          gradle assembleRelease bundleRelease --no-daemon --no-build-cache
+          cp app/build/outputs/apk/release/app-release.apk Cafeteria-POS.apk
           cp app/build/outputs/bundle/release/app-release.aab Cafeteria-release.aab
+
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n1)
+          ZIPALIGN=$(find "$ANDROID_HOME/build-tools" -name zipalign | sort -V | tail -n1)
+          "$APKSIGNER" sign \
+            --ks "$KEYSTORE_PATH" \
+            --ks-key-alias upload \
+            --ks-pass "env:STORE_PASSWORD" \
+            --key-pass "env:KEY_PASSWORD" \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            Cafeteria-POS.apk
+          "$APKSIGNER" verify --verbose Cafeteria-POS.apk
+          "$ZIPALIGN" -c -P 16 4 Cafeteria-POS.apk
           ls -lh Cafeteria-POS.apk Cafeteria-release.aab
 
       - name: Update version metadata and landing page with real APK size
