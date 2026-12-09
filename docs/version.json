@@ -1,8 +1,8 @@
 {
-  "versionCode": 2,
-  "versionName": "1.1.0",
+  "versionCode": 3,
+  "versionName": "1.1.1",
   "releaseDate": "2026-12-09",
-  "apkSizeMb": "12.0 MB",
+  "apkSizeMb": "19.5 MB",
   "apkUrl": "https://k9rde.github.io/Cafeteria/Cafeteria-POS.apk",
   "changelog": [
     "ترقية نظام التحديث الداخلي المباشر من مصدرين مع تجاوز التخزين المؤقت.",
