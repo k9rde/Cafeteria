@@ -33,7 +33,7 @@
 
 ## التحميل المباشر (Download)
 
-- **صفحة التحميل الرسمية:** [k9rde.github.io/Cafeteria/?v=1.1.2](https://k9rde.github.io/Cafeteria/?v=1.1.2)
+- **صفحة التحميل الرسمية:** [k9rde.github.io/Cafeteria/?v=1.1.2](https://k9rde.github.io/Cafeteria/?v=1.1.3)
 - **رابط التحميل المباشر للـ APK:** [Cafeteria-POS.apk](https://k9rde.github.io/Cafeteria/Cafeteria-POS.apk) • [GitHub Releases](https://github.com/k9rde/Cafeteria/releases/latest)
 
 > يدعم التطبيق **التحديث الداخلي المباشر** من خلال مصدرين (`GitHub Pages` + `GitHub Releases`) مع شريط تقدم حي وخيارات *«التحديث الآن»* أو *«التحديث لاحقاً»* مع الحفاظ التام على جميع الطاولات والفواتير.
