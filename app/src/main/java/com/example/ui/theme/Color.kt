@@ -12,6 +12,7 @@ val CreamSurface = Color(0xFFF6F4F0)
 val StatusAvailableGreen = Color(0xFF30D158)
 val StatusOccupiedAmber = Color(0xFFFF9F0A)
 val StatusBillRed = Color(0xFFFF453A)
+val StatusReservedBlue = Color(0xFF0A84FF)
 
 // Glass Tints & Borders
 val DarkGlassTint = Color(0xFF1E1E24)

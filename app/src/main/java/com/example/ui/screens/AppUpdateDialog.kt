@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -192,30 +193,34 @@ fun AppUpdateDialog(
                                     Button(
                                         onClick = { onStartDownload(state.info) },
                                         shape = RoundedCornerShape(16.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = AmberGold,
                                             contentColor = Color(0xFF1A1104)
                                         ),
                                         modifier = Modifier
-                                            .weight(1.3f)
+                                            .weight(1.2f)
                                             .heightIn(min = 50.dp)
                                             .testTag("update_now_button")
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.Download,
                                             contentDescription = null,
-                                            modifier = Modifier.size(20.dp)
+                                            modifier = Modifier.size(18.dp)
                                         )
-                                        Spacer(Modifier.width(6.dp))
+                                        Spacer(Modifier.width(5.dp))
                                         Text(
                                             text = "التحديث الآن",
-                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
 
                                     OutlinedButton(
                                         onClick = onPostpone,
                                         shape = RoundedCornerShape(16.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
                                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                         modifier = Modifier
                                             .weight(1f)
@@ -225,7 +230,9 @@ fun AppUpdateDialog(
                                         Text(
                                             text = "التحديث لاحقاً",
                                             style = MaterialTheme.typography.labelLarge,
-                                            color = MaterialTheme.colorScheme.onSurface
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
                                 }

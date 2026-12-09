@@ -160,13 +160,12 @@ class CafeteriaRepository(
         dao.deleteTableById(tableId)
     }
 
-    suspend fun toggleBillRequested(tableId: Int) = mutationMutex.withLock {
+    suspend fun toggleReserved(tableId: Int) = mutationMutex.withLock {
         val table = dao.getTableById(tableId) ?: return@withLock
-        val current = table.statusEnum
-        val nextStatus = when (current) {
-            TableStatus.OCCUPIED -> TableStatus.BILL_REQUESTED
-            TableStatus.BILL_REQUESTED -> TableStatus.OCCUPIED
-            TableStatus.AVAILABLE -> TableStatus.AVAILABLE
+        val nextStatus = when (table.statusEnum) {
+            TableStatus.AVAILABLE -> TableStatus.RESERVED
+            TableStatus.RESERVED -> TableStatus.AVAILABLE
+            TableStatus.OCCUPIED -> TableStatus.OCCUPIED
         }
         dao.updateTable(table.copy(status = nextStatus.name))
     }
@@ -193,7 +192,7 @@ class CafeteriaRepository(
             )
         }
 
-        if (table.statusEnum == TableStatus.AVAILABLE) {
+        if (table.statusEnum == TableStatus.AVAILABLE || table.statusEnum == TableStatus.RESERVED) {
             dao.updateTable(
                 table.copy(
                     status = TableStatus.OCCUPIED.name,

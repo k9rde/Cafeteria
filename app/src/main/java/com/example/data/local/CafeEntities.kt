@@ -15,7 +15,9 @@ data class CafeTableEntity(
     val serviceCharge: Double = 0.0
 ) {
     val statusEnum: TableStatus
-        get() = runCatching { TableStatus.valueOf(status) }.getOrDefault(TableStatus.AVAILABLE)
+        get() = runCatching {
+            if (status == "BILL_REQUESTED") TableStatus.OCCUPIED else TableStatus.valueOf(status)
+        }.getOrDefault(TableStatus.AVAILABLE)
 }
 
 @Entity(tableName = "menu_categories")

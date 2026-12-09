@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.Cookie
 import androidx.compose.material.icons.rounded.EmojiFoodBeverage
+import androidx.compose.material.icons.rounded.EventSeat
 import androidx.compose.material.icons.rounded.Fastfood
 import androidx.compose.material.icons.rounded.LocalBar
 import androidx.compose.material.icons.rounded.LocalCafe
@@ -68,8 +69,8 @@ import com.example.data.model.TableStatus
 import com.example.data.model.WallpaperOption
 import com.example.ui.theme.LocalGlassStyle
 import com.example.ui.theme.StatusAvailableGreen
-import com.example.ui.theme.StatusBillRed
 import com.example.ui.theme.StatusOccupiedAmber
+import com.example.ui.theme.StatusReservedBlue
 import kotlinx.coroutines.delay
 
 data class IconCatalogOption(
@@ -109,8 +110,10 @@ object CafeIconCatalog {
         0xFF0A84FF
     )
 
-    fun resolveIcon(key: String): ImageVector =
-        options.firstOrNull { it.key == key }?.icon ?: Icons.Rounded.LocalCafe
+    fun resolveIcon(key: String): ImageVector = when (key) {
+        "reserved" -> Icons.Rounded.EventSeat
+        else -> options.firstOrNull { it.key == key }?.icon ?: Icons.Rounded.LocalCafe
+    }
 
     fun resolveColor(key: String): Color =
         Color(options.firstOrNull { it.key == key }?.defaultColorHex ?: 0xFFFF9F0A)
@@ -330,7 +333,7 @@ fun StatusGlassBadge(
         targetValue = when (status) {
             TableStatus.AVAILABLE -> StatusAvailableGreen
             TableStatus.OCCUPIED -> StatusOccupiedAmber
-            TableStatus.BILL_REQUESTED -> StatusBillRed
+            TableStatus.RESERVED -> StatusReservedBlue
         },
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "status_color"
@@ -343,9 +346,9 @@ fun StatusGlassBadge(
         border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.55f))
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Box(
                 modifier = Modifier
@@ -356,7 +359,9 @@ fun StatusGlassBadge(
             Text(
                 text = status.labelAr,
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                color = badgeColor
+                color = badgeColor,
+                maxLines = 1,
+                softWrap = false
             )
         }
     }

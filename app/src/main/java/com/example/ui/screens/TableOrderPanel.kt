@@ -25,9 +25,9 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.EventSeat
 import androidx.compose.material.icons.rounded.Percent
 import androidx.compose.material.icons.rounded.Print
-import androidx.compose.material.icons.rounded.Receipt
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.Button
@@ -64,6 +64,7 @@ import com.example.ui.components.StatusGlassBadge
 import com.example.ui.theme.AmberGold
 import com.example.ui.theme.StatusAvailableGreen
 import com.example.ui.theme.StatusBillRed
+import com.example.ui.theme.StatusReservedBlue
 import com.example.ui.viewmodel.CafeteriaUiState
 import com.example.ui.viewmodel.TableCardUiModel
 
@@ -78,7 +79,7 @@ fun TableOrderPanel(
     onIncrementOrderItem: (Int) -> Unit,
     onDecrementOrderItem: (Int) -> Unit,
     onUpdateOrderNote: (Int, String) -> Unit,
-    onToggleBillRequested: () -> Unit,
+    onToggleReserved: () -> Unit,
     onUpdateCharges: (Double, Double) -> Unit,
     onTransferTable: (Int) -> Unit,
     onCheckoutTable: () -> Unit,
@@ -146,7 +147,7 @@ fun TableOrderPanel(
                         }
                     }
 
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -154,7 +155,9 @@ fun TableOrderPanel(
                             Text(
                                 text = table.name,
                                 style = MaterialTheme.typography.headlineSmall,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             StatusGlassBadge(status = table.statusEnum)
                         }
@@ -164,19 +167,19 @@ fun TableOrderPanel(
                     }
                 }
 
-                if (table.statusEnum != TableStatus.AVAILABLE) {
-                    val isBillReq = table.statusEnum == TableStatus.BILL_REQUESTED
+                if (orderItems.isEmpty() && (table.statusEnum == TableStatus.AVAILABLE || table.statusEnum == TableStatus.RESERVED)) {
+                    val isReserved = table.statusEnum == TableStatus.RESERVED
                     Surface(
-                        onClick = onToggleBillRequested,
+                        onClick = onToggleReserved,
                         shape = CircleShape,
-                        color = if (isBillReq) StatusBillRed.copy(alpha = 0.25f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                        color = if (isReserved) StatusReservedBlue.copy(alpha = 0.24f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                         border = BorderStroke(
                             1.dp,
-                            if (isBillReq) StatusBillRed else MaterialTheme.colorScheme.outline
+                            if (isReserved) StatusReservedBlue else MaterialTheme.colorScheme.outline
                         ),
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
-                            .testTag("toggle_bill_requested_button")
+                            .testTag("toggle_reserved_button")
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -184,15 +187,17 @@ fun TableOrderPanel(
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Receipt,
+                                imageVector = Icons.Rounded.EventSeat,
                                 contentDescription = null,
-                                tint = if (isBillReq) StatusBillRed else MaterialTheme.colorScheme.onSurface,
+                                tint = if (isReserved) StatusReservedBlue else MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
-                                text = if (isBillReq) "إلغاء الطلب" else "طلب الحساب",
+                                text = if (isReserved) "إلغاء الحجز" else "حجز الميز",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (isBillReq) StatusBillRed else MaterialTheme.colorScheme.onSurface
+                                color = if (isReserved) StatusReservedBlue else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
@@ -492,7 +497,7 @@ fun TableOrderPanel(
                                     contentDescription = "طباعة ومشاركة الفاتورة",
                                     modifier = Modifier.size(18.dp)
                                 )
-                                Text("فاتورة", style = MaterialTheme.typography.labelMedium)
+                                Text("فاتورة", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
                             }
                         }
 
@@ -522,15 +527,16 @@ fun TableOrderPanel(
                                     contentDescription = "نقل الميز",
                                     modifier = Modifier.size(18.dp)
                                 )
-                                Text("نقل", style = MaterialTheme.typography.labelMedium)
+                                Text("نقل", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
                             }
                         }
 
                         // Checkout & Clear Table
                         Button(
                             onClick = { showCheckoutDialog = true },
-                            enabled = orderItems.isNotEmpty() || table.statusEnum != TableStatus.AVAILABLE,
+                            enabled = orderItems.isNotEmpty(),
                             shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = StatusAvailableGreen,
                                 contentColor = Color.White
@@ -549,7 +555,8 @@ fun TableOrderPanel(
                             Text(
                                 text = "تصفية وإغلاق",
                                 style = MaterialTheme.typography.labelLarge,
-                                maxLines = 1
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }

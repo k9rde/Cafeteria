@@ -173,4 +173,24 @@ class ExampleRobolectricTest {
         repository.updateAutoCheckUpdates(true)
         assertTrue(repository.settingsFlow.first().autoCheckUpdates)
     }
+
+    @Test
+    fun `reserved table toggles cleanly and becomes occupied when order added`() = runTest {
+        repository.ensureSeeded()
+        val table1 = repository.tablesFlow.first().first()
+        val item = repository.menuItemsFlow.first().first()
+
+        // Reserve table
+        repository.toggleReserved(table1.id)
+        assertEquals(TableStatus.RESERVED, repository.tablesFlow.first().first { it.id == table1.id }.statusEnum)
+
+        // Cancel reservation back to AVAILABLE
+        repository.toggleReserved(table1.id)
+        assertEquals(TableStatus.AVAILABLE, repository.tablesFlow.first().first { it.id == table1.id }.statusEnum)
+
+        // Reserve again and add menu item -> should move to OCCUPIED
+        repository.toggleReserved(table1.id)
+        repository.addMenuItemToTable(table1.id, item)
+        assertEquals(TableStatus.OCCUPIED, repository.tablesFlow.first().first { it.id == table1.id }.statusEnum)
+    }
 }

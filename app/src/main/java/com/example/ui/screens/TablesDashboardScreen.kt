@@ -86,6 +86,7 @@ import com.example.ui.theme.AmberGold
 import com.example.ui.theme.StatusAvailableGreen
 import com.example.ui.theme.StatusBillRed
 import com.example.ui.theme.StatusOccupiedAmber
+import com.example.ui.theme.StatusReservedBlue
 import com.example.ui.viewmodel.CafeteriaUiState
 import com.example.ui.viewmodel.TableCardUiModel
 import kotlinx.coroutines.launch
@@ -283,12 +284,13 @@ fun TablesDashboardScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(1f)
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.SystemUpdate,
@@ -299,13 +301,17 @@ fun TablesDashboardScreen(
                                 Text(
                                     text = "يتوفر تحديث جديد جاهز للتثبيت دون حذف البيانات",
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                             Text(
                                 text = "تحديث",
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                color = AmberGold
+                                color = AmberGold,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
@@ -323,14 +329,14 @@ fun TablesDashboardScreen(
                             TableFilter.ALL -> uiState.tables.size
                             TableFilter.AVAILABLE -> uiState.availableCount
                             TableFilter.OCCUPIED -> uiState.occupiedCount
-                            TableFilter.BILL_REQUESTED -> uiState.billRequestedCount
+                            TableFilter.RESERVED -> uiState.reservedCount
                         }
                         val isSelected = uiState.tableFilter == filter
                         val chipColor = when (filter) {
                             TableFilter.ALL -> AmberGold
                             TableFilter.AVAILABLE -> StatusAvailableGreen
                             TableFilter.OCCUPIED -> StatusOccupiedAmber
-                            TableFilter.BILL_REQUESTED -> StatusBillRed
+                            TableFilter.RESERVED -> StatusReservedBlue
                         }
 
                         Surface(
@@ -357,7 +363,9 @@ fun TablesDashboardScreen(
                                 Text(
                                     text = filter.labelAr,
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = if (isSelected) chipColor else MaterialTheme.colorScheme.onSurface
+                                    color = if (isSelected) chipColor else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                                 Surface(
                                     shape = CircleShape,
@@ -399,17 +407,35 @@ fun TablesDashboardScreen(
                                 modifier = Modifier.size(48.dp)
                             )
                             Text(
-                                text = "لا توجد طاولات في هذا التصنيف",
+                                text = if (uiState.tableFilter == TableFilter.RESERVED) {
+                                    "لا توجد طاولات محجوزة حالياً"
+                                } else {
+                                    "لا توجد طاولات في هذا التصنيف"
+                                },
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
-                            Button(
-                                onClick = { showAddTableDialog = true },
-                                colors = ButtonDefaults.buttonColors(containerColor = AmberGold)
-                            ) {
-                                Icon(Icons.Rounded.Add, contentDescription = null)
-                                Spacer(Modifier.width(6.dp))
-                                Text("إضافة ميز جديد")
+                            if (uiState.tableFilter == TableFilter.RESERVED) {
+                                Text(
+                                    text = "افتح أي طاولة فارغة ثم اضغط «حجز الميز» لإضافتها هنا",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Button(
+                                    onClick = { onFilterChange(TableFilter.ALL) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = StatusReservedBlue)
+                                ) {
+                                    Text("عرض كل الطاولات")
+                                }
+                            } else {
+                                Button(
+                                    onClick = { showAddTableDialog = true },
+                                    colors = ButtonDefaults.buttonColors(containerColor = AmberGold)
+                                ) {
+                                    Icon(Icons.Rounded.Add, contentDescription = null)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("إضافة ميز جديد")
+                                }
                             }
                         }
                     }
@@ -665,7 +691,7 @@ private fun TableGridCard(
     val accentColor = when (status) {
         TableStatus.AVAILABLE -> StatusAvailableGreen
         TableStatus.OCCUPIED -> StatusOccupiedAmber
-        TableStatus.BILL_REQUESTED -> StatusBillRed
+        TableStatus.RESERVED -> StatusReservedBlue
     }
 
     GlassCard(
@@ -689,7 +715,11 @@ private fun TableGridCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 SquircleIconBadge(
-                    iconKey = if (status == TableStatus.AVAILABLE) "coffee" else "hookah",
+                    iconKey = when (status) {
+                        TableStatus.AVAILABLE -> "coffee"
+                        TableStatus.RESERVED -> "reserved"
+                        TableStatus.OCCUPIED -> "hookah"
+                    },
                     accentColor = accentColor,
                     size = 40.dp,
                     iconSize = 20.dp
@@ -711,6 +741,12 @@ private fun TableGridCard(
                     text = "جاهز لاستقبال الزبائن",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else if (status == TableStatus.RESERVED) {
+                Text(
+                    text = "محجوز بانتظار الضيوف",
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                    color = StatusReservedBlue
                 )
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -6,14 +6,14 @@ import java.util.Locale
 enum class TableStatus(val labelAr: String) {
     AVAILABLE("فارغ"),
     OCCUPIED("مشغول"),
-    BILL_REQUESTED("بانتظار الحساب")
+    RESERVED("محجوز")
 }
 
 enum class TableFilter(val labelAr: String) {
     ALL("الكل"),
     AVAILABLE("فارغ"),
     OCCUPIED("مشغول"),
-    BILL_REQUESTED("بانتظار الحساب")
+    RESERVED("الميز المحجوز")
 }
 
 enum class CurrencyOption(

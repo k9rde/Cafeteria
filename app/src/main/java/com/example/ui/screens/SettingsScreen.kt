@@ -1,10 +1,6 @@
 package com.example.ui.screens
 
-import android.content.Context
-import android.net.Uri
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -19,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,17 +28,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.TrendingUp
-import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -52,7 +46,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -65,15 +58,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -83,6 +68,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.R
@@ -163,11 +149,12 @@ fun SettingsScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
                         Surface(
                             onClick = onClose,
@@ -187,15 +174,19 @@ fun SettingsScreen(
                                 )
                             }
                         }
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "الإعدادات وإدارة المالك",
-                                style = MaterialTheme.typography.headlineSmall
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "الشفافية • المنيو • العملة • الجرد اليومي",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -208,7 +199,7 @@ fun SettingsScreen(
                         modifier = Modifier.minimumInteractiveComponentSize()
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
@@ -220,8 +211,10 @@ fun SettingsScreen(
                             )
                             Text(
                                 text = if (uiState.settings.ownerPin.isBlank()) "تعيين PIN" else "PIN مفعل",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = AmberGold
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = AmberGold,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
@@ -290,12 +283,15 @@ fun SettingsScreen(
                         item {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     text = "الأقسام والأصناف",
-                                    style = MaterialTheme.typography.titleLarge
+                                    style = MaterialTheme.typography.titleLarge,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(
@@ -303,22 +299,24 @@ fun SettingsScreen(
                                             editingCategory = null
                                             showCategoryDialog = true
                                         },
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                                         colors = ButtonDefaults.buttonColors(containerColor = AmberGold)
                                     ) {
                                         Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(4.dp))
-                                        Text("قسم")
+                                        Text("قسم", maxLines = 1, softWrap = false)
                                     }
                                     Button(
                                         onClick = {
                                             editingMenuItem = null
                                             defaultCategoryForNewItem = uiState.categories.firstOrNull()?.id ?: 0
                                             showMenuItemDialog = true
-                                        }
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                                     ) {
                                         Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(4.dp))
-                                        Text("صنف")
+                                        Text("صنف", maxLines = 1, softWrap = false)
                                     }
                                 }
                             }
@@ -355,17 +353,24 @@ fun SettingsScreen(
                         item {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("إدارة الطاولات (${uiState.tables.size})", style = MaterialTheme.typography.titleLarge)
+                                Text(
+                                    text = "إدارة الطاولات (${uiState.tables.size})",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
                                 Button(
                                     onClick = { viewModel.addTable() },
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = AmberGold)
                                 ) {
                                     Icon(Icons.Rounded.Add, contentDescription = null)
                                     Spacer(Modifier.width(4.dp))
-                                    Text("إضافة ميز")
+                                    Text("إضافة ميز", maxLines = 1, softWrap = false)
                                 }
                             }
                         }
@@ -385,8 +390,13 @@ fun SettingsScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Column {
-                                        Text(model.table.name, style = MaterialTheme.typography.titleMedium)
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = model.table.name,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                         Text(
                                             text = model.table.statusEnum.labelAr,
                                             style = MaterialTheme.typography.bodySmall,
@@ -623,7 +633,8 @@ private fun AppearanceAndGeneralSection(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
                         Icon(
                             imageVector = if (settings.isDarkMode) Icons.Rounded.DarkMode else Icons.Rounded.LightMode,
@@ -774,53 +785,58 @@ private fun AppearanceAndGeneralSection(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.weight(1f)
+                    SquircleIconBadge(
+                        iconKey = "sparkles",
+                        accentColor = if (hasPendingUpdate) AmberGold else StatusAvailableGreen,
+                        size = 46.dp,
+                        iconSize = 23.dp
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        SquircleIconBadge(
-                            iconKey = "sparkles",
-                            accentColor = if (hasPendingUpdate) AmberGold else StatusAvailableGreen,
-                            size = 44.dp,
-                            iconSize = 22.dp
+                        Text(
+                            text = "تحديثات التطبيق",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = "تحديثات التطبيق",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                            )
-                            Text(
-                                text = "الإصدار الحالي: ${BuildConfig.VERSION_NAME} • يحفظ جميع البيانات عند التحديث",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        Text(
+                            text = "الإصدار الحالي: ${BuildConfig.VERSION_NAME} • يحفظ جميع البيانات عند التحديث",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
+                }
 
+                Button(
+                    onClick = onCheckForUpdates,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (hasPendingUpdate) AmberGold else MaterialTheme.colorScheme.primary,
+                        contentColor = Color(0xFF1A1104)
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("check_updates_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.SystemUpdate,
+                        contentDescription = null,
+                        modifier = Modifier.size(19.dp)
+                    )
                     Spacer(Modifier.width(8.dp))
-
-                    Button(
-                        onClick = onCheckForUpdates,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (hasPendingUpdate) AmberGold else MaterialTheme.colorScheme.primary,
-                            contentColor = Color(0xFF1A1104)
-                        ),
-                        modifier = Modifier.testTag("check_updates_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.SystemUpdate,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (hasPendingUpdate) "تحديث الآن" else "التحقق من التحديثات")
-                    }
+                    Text(
+                        text = if (hasPendingUpdate) "تحديث الآن" else "التحقق من التحديثات",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
@@ -847,8 +863,6 @@ private fun AppearanceAndGeneralSection(
             }
         }
 
-        BackupAndRestoreCard(viewModel = viewModel)
-
         DeveloperContactCard()
     }
 }
@@ -874,12 +888,13 @@ private fun DailySalesSummarySection(
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
                         SquircleIconBadge(
                             iconKey = "star",
@@ -887,18 +902,26 @@ private fun DailySalesSummarySection(
                             size = 44.dp,
                             iconSize = 22.dp
                         )
-                        Column {
-                            Text("الجرد اليومي", style = MaterialTheme.typography.titleLarge)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "الجرد اليومي",
+                                style = MaterialTheme.typography.titleLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                             Text(
                                 text = "ملخص مبيعات الوردية الحالية",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
 
                     Button(
                         onClick = onResetShiftClick,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = StatusBillRed.copy(alpha = 0.20f),
                             contentColor = StatusBillRed
@@ -908,7 +931,7 @@ private fun DailySalesSummarySection(
                     ) {
                         Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("تصفير الوردية")
+                        Text("تصفير الوردية", maxLines = 1, softWrap = false)
                     }
                 }
 
@@ -1011,16 +1034,22 @@ private fun DailySalesSummarySection(
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     text = "${item.itemName} (${item.categoryName})",
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
                                 )
                                 Text(
                                     text = "${item.totalQuantity} ×  •  ${formatPrice(item.totalRevenue, currency)}",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = AmberGold
+                                    color = AmberGold,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                             LinearProgressIndicator(
@@ -1037,196 +1066,7 @@ private fun DailySalesSummarySection(
                 }
             }
         }
-
-        BackupAndRestoreCard(viewModel = viewModel)
     }
-}
-
-@Composable
-private fun BackupAndRestoreCard(
-    viewModel: CafeteriaViewModel
-) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val timestamp = remember { SimpleDateFormat("yyyyMMdd_HHmm", Locale.US) }
-
-    val exportJsonLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json")
-    ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                val ok = runCatching {
-                    val content = viewModel.generateBackupJson()
-                    writeTextToUri(context, uri, content)
-                }.isSuccess
-                viewModel.notifyMessage(
-                    if (ok) "تم تصدير النسخة الاحتياطية بصيغة JSON بنجاح" else "تعذر حفظ ملف JSON"
-                )
-            }
-        }
-    }
-
-    val exportCsvLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("text/csv")
-    ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                val ok = runCatching {
-                    val content = viewModel.generateBackupCsv()
-                    writeTextToUri(context, uri, content)
-                }.isSuccess
-                viewModel.notifyMessage(
-                    if (ok) "تم تصدير النسخة الاحتياطية بصيغة CSV بنجاح" else "تعذر حفظ ملف CSV"
-                )
-            }
-        }
-    }
-
-    val importJsonLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                val text = readTextFromUri(context, uri)
-                if (text != null) {
-                    viewModel.restoreBackupJson(text)
-                } else {
-                    viewModel.notifyMessage("تعذر قراءة ملف JSON المحدد")
-                }
-            }
-        }
-    }
-
-    val importCsvLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                val text = readTextFromUri(context, uri)
-                if (text != null) {
-                    viewModel.restoreBackupCsv(text)
-                } else {
-                    viewModel.notifyMessage("تعذر قراءة ملف CSV المحدد")
-                }
-            }
-        }
-    }
-
-    GlassCard(
-        shape = RoundedCornerShape(24.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                SquircleIconBadge(
-                    iconKey = "star",
-                    accentColor = StatusAvailableGreen,
-                    size = 40.dp,
-                    iconSize = 20.dp
-                )
-                Column {
-                    Text(
-                        text = "النسخ الاحتياطي واستعادة السجلات",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                    )
-                    Text(
-                        text = "تصدير واستيراد الطاولات والمنيو والمبيعات بصيغتي JSON و CSV",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Button(
-                    onClick = { exportJsonLauncher.launch("cafeteria-backup-${timestamp.format(Date())}.json") },
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = AmberGold,
-                        contentColor = Color(0xFF1A1104)
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("export_json_button")
-                ) {
-                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text("تصدير JSON")
-                }
-
-                Button(
-                    onClick = { exportCsvLauncher.launch("cafeteria-backup-${timestamp.format(Date())}.csv") },
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = StatusAvailableGreen,
-                        contentColor = Color.White
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("export_csv_button")
-                ) {
-                    Icon(Icons.Rounded.Backup, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text("تصدير CSV")
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(
-                    onClick = { importJsonLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("import_json_button")
-                ) {
-                    Icon(Icons.Rounded.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text("استيراد JSON")
-                }
-
-                OutlinedButton(
-                    onClick = { importCsvLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "*/*")) },
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("import_csv_button")
-                ) {
-                    Icon(Icons.Rounded.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text("استيراد CSV")
-                }
-            }
-        }
-    }
-}
-
-private suspend fun writeTextToUri(context: Context, uri: Uri, content: String) = withContext(Dispatchers.IO) {
-    context.contentResolver.openOutputStream(uri)?.use { stream ->
-        stream.writer(Charsets.UTF_8).use { writer ->
-            writer.write(content)
-            writer.flush()
-        }
-    } ?: error("Failed to open output stream")
-}
-
-private suspend fun readTextFromUri(context: Context, uri: Uri): String? = withContext(Dispatchers.IO) {
-    runCatching {
-        context.contentResolver.openInputStream(uri)?.use { stream ->
-            stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-        }
-    }.getOrNull()
 }
 
 @Composable
@@ -1255,12 +1095,13 @@ private fun CategoryManagementCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
                     SquircleIconBadge(
                         iconKey = category.iconKey,
@@ -1268,8 +1109,13 @@ private fun CategoryManagementCard(
                         size = 40.dp,
                         iconSize = 20.dp
                     )
-                    Column {
-                        Text(category.name, style = MaterialTheme.typography.titleMedium)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = category.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                         Text(
                             text = "${items.size} صنف",
                             style = MaterialTheme.typography.bodySmall,
@@ -1312,8 +1158,13 @@ private fun CategoryManagementCard(
                                 size = 32.dp,
                                 iconSize = 16.dp
                             )
-                            Column {
-                                Text(menuItem.name, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = menuItem.name,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                                 Text(
                                     text = formatPrice(menuItem.price, currency),
                                     style = MaterialTheme.typography.labelSmall,

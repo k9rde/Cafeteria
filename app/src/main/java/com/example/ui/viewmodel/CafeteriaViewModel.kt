@@ -48,7 +48,7 @@ data class CafeteriaUiState(
     val isEditTablesMode: Boolean = false,
     val availableCount: Int = 0,
     val occupiedCount: Int = 0,
-    val billRequestedCount: Int = 0
+    val reservedCount: Int = 0
 )
 
 class CafeteriaViewModel(
@@ -149,7 +149,7 @@ class CafeteriaViewModel(
             TableFilter.ALL -> tableModels
             TableFilter.AVAILABLE -> tableModels.filter { it.table.statusEnum == TableStatus.AVAILABLE }
             TableFilter.OCCUPIED -> tableModels.filter { it.table.statusEnum == TableStatus.OCCUPIED }
-            TableFilter.BILL_REQUESTED -> tableModels.filter { it.table.statusEnum == TableStatus.BILL_REQUESTED }
+            TableFilter.RESERVED -> tableModels.filter { it.table.statusEnum == TableStatus.RESERVED }
         }
 
         val resolvedTableId = selectedTableId?.takeIf { id -> tableModels.any { it.table.id == id } }
@@ -177,7 +177,7 @@ class CafeteriaViewModel(
             isEditTablesMode = editMode,
             availableCount = tableModels.count { it.table.statusEnum == TableStatus.AVAILABLE },
             occupiedCount = tableModels.count { it.table.statusEnum == TableStatus.OCCUPIED },
-            billRequestedCount = tableModels.count { it.table.statusEnum == TableStatus.BILL_REQUESTED }
+            reservedCount = tableModels.count { it.table.statusEnum == TableStatus.RESERVED }
         )
     }.stateIn(
         scope = viewModelScope,
@@ -224,9 +224,9 @@ class CafeteriaViewModel(
         }
     }
 
-    fun toggleBillRequested(tableId: Int) {
+    fun toggleReserved(tableId: Int) {
         viewModelScope.launch {
-            repository.toggleBillRequested(tableId)
+            repository.toggleReserved(tableId)
         }
     }
 
