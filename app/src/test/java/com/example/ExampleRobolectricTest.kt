@@ -193,4 +193,15 @@ class ExampleRobolectricTest {
         repository.addMenuItemToTable(table1.id, item)
         assertEquals(TableStatus.OCCUPIED, repository.tablesFlow.first().first { it.id == table1.id }.statusEnum)
     }
+
+    @Test
+    fun `app update manager singleton retains postponed update state across calls`() {
+        val m1 = com.example.data.updater.AppUpdateManager.getInstance(context)
+        val m2 = com.example.data.updater.AppUpdateManager.getInstance(context)
+        assertTrue(m1 === m2)
+
+        // Calling postponeUpdate on Idle keeps state clean and dialog hidden
+        m1.postponeUpdate()
+        assertTrue(!m1.isDialogVisible.value)
+    }
 }

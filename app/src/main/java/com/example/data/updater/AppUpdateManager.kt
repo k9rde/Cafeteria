@@ -2,10 +2,13 @@ package com.example.data.updater
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
+import androidx.core.content.pm.PackageInfoCompat
 import com.example.BuildConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -25,6 +28,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import java.util.Locale
 
 data class AppUpdateInfo(
@@ -50,6 +54,7 @@ sealed interface AppUpdateState {
     ) : AppUpdateState
     data class NeedsInstallPermission(val info: AppUpdateInfo, val apkFile: File) : AppUpdateState
     data class ReadyToInstall(val info: AppUpdateInfo, val apkFile: File) : AppUpdateState
+    data class SignatureMismatch(val info: AppUpdateInfo, val apkFile: File) : AppUpdateState
     data class Error(val message: String, val info: AppUpdateInfo? = null) : AppUpdateState
 }
 
@@ -94,6 +99,15 @@ class AppUpdateManager(private val context: Context) {
             return "${rawUrl}${separator}t=${timestamp}"
         }
 
+        @Volatile
+        private var instance: AppUpdateManager? = null
+
+        fun getInstance(context: Context): AppUpdateManager {
+            return instance ?: synchronized(this) {
+                instance ?: AppUpdateManager(context.applicationContext).also { instance = it }
+            }
+        }
+
         private fun parseVersionSegments(version: String): List<Int> {
             val normalized = version.trim()
                 .removePrefix("v")
@@ -108,8 +122,11 @@ class AppUpdateManager(private val context: Context) {
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var checkJob: Job? = null
     private var downloadJob: Job? = null
     private var autoCheckDone = false
+    private var cleanupDone = false
+    private var activeCheckIsManual = false
 
     private val _state = MutableStateFlow<AppUpdateState>(AppUpdateState.Idle)
     val state: StateFlow<AppUpdateState> = _state.asStateFlow()
@@ -121,6 +138,8 @@ class AppUpdateManager(private val context: Context) {
     val isDialogVisible: StateFlow<Boolean> = _isDialogVisible.asStateFlow()
 
     fun cleanupOldUpdateFiles() {
+        if (cleanupDone || _state.value !is AppUpdateState.Idle) return
+        cleanupDone = true
         scope.launch(Dispatchers.IO) {
             runCatching {
                 val updatesDir = File(context.cacheDir, "updates")
@@ -135,13 +154,27 @@ class AppUpdateManager(private val context: Context) {
 
     fun checkForUpdates(manual: Boolean = false) {
         if (!manual && autoCheckDone) return
-        if (_state.value is AppUpdateState.Checking || _state.value is AppUpdateState.Downloading) {
+        val current = _state.value
+        if (current is AppUpdateState.Downloading ||
+            current is AppUpdateState.ReadyToInstall ||
+            current is AppUpdateState.NeedsInstallPermission
+        ) {
             if (manual) _isDialogVisible.value = true
             return
         }
-        autoCheckDone = true
+        if (checkJob?.isActive == true) {
+            if (manual) {
+                activeCheckIsManual = true
+                _state.value = AppUpdateState.Checking
+                _isDialogVisible.value = true
+            }
+            return
+        }
 
-        scope.launch {
+        autoCheckDone = true
+        activeCheckIsManual = manual
+
+        checkJob = scope.launch {
             if (manual) {
                 _state.value = AppUpdateState.Checking
                 _isDialogVisible.value = true
@@ -150,6 +183,7 @@ class AppUpdateManager(private val context: Context) {
                 fetchLatestUpdateInfo()
             }
 
+            val isManualCheck = activeCheckIsManual
             result.onSuccess { remote ->
                 if (remote != null && isNewerVersion(remote.versionCode, remote.versionName)) {
                     _postponedUpdate.value = remote
@@ -157,11 +191,11 @@ class AppUpdateManager(private val context: Context) {
                     _isDialogVisible.value = true
                 } else {
                     _postponedUpdate.value = null
-                    _state.value = if (manual) AppUpdateState.UpToDate else AppUpdateState.Idle
-                    if (manual) _isDialogVisible.value = true
+                    _state.value = if (isManualCheck) AppUpdateState.UpToDate else AppUpdateState.Idle
+                    if (isManualCheck) _isDialogVisible.value = true
                 }
             }.onFailure {
-                if (manual) {
+                if (isManualCheck) {
                     _state.value = AppUpdateState.Error(
                         message = "تعذر الاتصال للتحقق من التحديثات. تأكد من توفر الإنترنت ثم حاول مجدداً.",
                         info = null
@@ -189,14 +223,23 @@ class AppUpdateManager(private val context: Context) {
 
     fun postponeUpdate() {
         val current = _state.value
+        if (current is AppUpdateState.Downloading) return
         if (current is AppUpdateState.Available) {
             _postponedUpdate.value = current.info
         } else if (current is AppUpdateState.Error && current.info != null) {
             _postponedUpdate.value = current.info
         }
         _isDialogVisible.value = false
-        if (current is AppUpdateState.Error || current is AppUpdateState.UpToDate) {
-            _state.value = AppUpdateState.Idle
+        when (current) {
+            is AppUpdateState.Error, is AppUpdateState.UpToDate -> {
+                _state.value = AppUpdateState.Idle
+            }
+            is AppUpdateState.Checking -> {
+                checkJob?.cancel()
+                checkJob = null
+                _state.value = AppUpdateState.Idle
+            }
+            else -> Unit
         }
     }
 
@@ -217,7 +260,7 @@ class AppUpdateManager(private val context: Context) {
 
             try {
                 val apkFile = withContext(Dispatchers.IO) {
-                    downloadApkWithProgress(info) { downloaded, total ->
+                    downloadBestCompatibleApk(info) { downloaded, total ->
                         val progress = if (total > 0L) {
                             (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f)
                         } else {
@@ -232,11 +275,32 @@ class AppUpdateManager(private val context: Context) {
                     }
                 }
 
-                if (canInstallPackages()) {
-                    _state.value = AppUpdateState.ReadyToInstall(info, apkFile)
-                    launchInstaller(apkFile)
-                } else {
-                    _state.value = AppUpdateState.NeedsInstallPermission(info, apkFile)
+                when (inspectApkCompatibility(apkFile, expectedMinCode = BuildConfig.VERSION_CODE.toLong())) {
+                    ApkCompatibility.COMPATIBLE -> {
+                        if (canInstallPackages()) {
+                            _state.value = AppUpdateState.ReadyToInstall(info, apkFile)
+                            launchInstaller(apkFile)
+                        } else {
+                            _state.value = AppUpdateState.NeedsInstallPermission(info, apkFile)
+                        }
+                    }
+                    ApkCompatibility.SIGNATURE_MISMATCH -> {
+                        _state.value = AppUpdateState.SignatureMismatch(info, apkFile)
+                    }
+                    ApkCompatibility.VERSION_DOWNGRADE -> {
+                        apkFile.delete()
+                        _state.value = AppUpdateState.Error(
+                            message = "ملف التحديث المتوفر حالياً يحمل رقماً أقدم من الإصدار المثبت لديك. يرجى المحاولة بعد دقائق ريثما يكتمل نشر التحديث.",
+                            info = info
+                        )
+                    }
+                    ApkCompatibility.INVALID_PACKAGE -> {
+                        apkFile.delete()
+                        _state.value = AppUpdateState.Error(
+                            message = "ملف التحديث المحمل غير متوافق أو تالف. يرجى إعادة المحاولة.",
+                            info = info
+                        )
+                    }
                 }
             } catch (_: CancellationException) {
                 _state.value = AppUpdateState.Available(info)
@@ -291,12 +355,35 @@ class AppUpdateManager(private val context: Context) {
             startUpdateDownload(info)
             return
         }
-        if (canInstallPackages()) {
-            _state.value = AppUpdateState.ReadyToInstall(info, apkFile)
-            launchInstaller(apkFile)
-        } else {
-            _state.value = AppUpdateState.NeedsInstallPermission(info, apkFile)
+        when (inspectApkCompatibility(apkFile, expectedMinCode = BuildConfig.VERSION_CODE.toLong())) {
+            ApkCompatibility.COMPATIBLE -> {
+                if (canInstallPackages()) {
+                    _state.value = AppUpdateState.ReadyToInstall(info, apkFile)
+                    launchInstaller(apkFile)
+                } else {
+                    _state.value = AppUpdateState.NeedsInstallPermission(info, apkFile)
+                }
+            }
+            ApkCompatibility.SIGNATURE_MISMATCH -> {
+                _state.value = AppUpdateState.SignatureMismatch(info, apkFile)
+            }
+            ApkCompatibility.VERSION_DOWNGRADE, ApkCompatibility.INVALID_PACKAGE -> {
+                startUpdateDownload(info)
+            }
         }
+    }
+
+    suspend fun exportApkToUri(apkFile: File, destUri: Uri): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            if (!apkFile.exists()) return@runCatching false
+            context.contentResolver.openOutputStream(destUri)?.use { output ->
+                apkFile.inputStream().use { input ->
+                    input.copyTo(output)
+                    output.flush()
+                }
+            } ?: return@runCatching false
+            true
+        }.getOrDefault(false)
     }
 
     private fun launchInstaller(apkFile: File) {
@@ -472,18 +559,48 @@ class AppUpdateManager(private val context: Context) {
             .ifEmpty { listOf(DEFAULT_NOTES) }
     }
 
-    private suspend fun downloadApkWithProgress(
+    private suspend fun downloadBestCompatibleApk(
         info: AppUpdateInfo,
         onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit
     ): File {
+        val primaryUrl = info.apkUrl
+        val firstTry = runCatching {
+            downloadApkFromUrl(primaryUrl, info.versionName, onProgress)
+        }
+        val firstFile = firstTry.getOrNull()
+        if (firstFile != null) {
+            val archiveMeta = readArchiveMeta(firstFile)
+            val expectedCode = maxOf(BuildConfig.VERSION_CODE.toLong(), info.versionCode.toLong())
+            val isStaleCode = archiveMeta != null && archiveMeta.first < expectedCode
+            val isStaleName = archiveMeta?.second?.let { archivedName ->
+                compareSemanticVersions(info.versionName, archivedName) > 0
+            } ?: false
+            if ((!isStaleCode && !isStaleName) || primaryUrl == DEFAULT_APK_URL) {
+                return firstFile
+            }
+            // Primary URL (e.g., GitHub Pages CDN) served a stale APK; fallback to Releases
+            firstFile.delete()
+        }
+
+        if (primaryUrl != DEFAULT_APK_URL) {
+            return downloadApkFromUrl(DEFAULT_APK_URL, info.versionName, onProgress)
+        }
+        throw firstTry.exceptionOrNull() ?: IllegalStateException("تعذر تحميل ملف التحديث")
+    }
+
+    private suspend fun downloadApkFromUrl(
+        rawUrl: String,
+        versionName: String,
+        onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit
+    ): File {
         val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
-        val fileTag = info.versionName.replace(Regex("[^0-9A-Za-z._-]"), "_")
+        val fileTag = versionName.replace(Regex("[^0-9A-Za-z._-]"), "_")
         val tempFile = File(updatesDir, "cafeteria-update-$fileTag.tmp")
         val targetFile = File(updatesDir, "cafeteria-update-$fileTag.apk")
         if (tempFile.exists()) tempFile.delete()
         if (targetFile.exists()) targetFile.delete()
 
-        val freshApkUrl = appendCacheBustParam(info.apkUrl)
+        val freshApkUrl = appendCacheBustParam(rawUrl)
         val conn = openFollowingRedirects(freshApkUrl, readTimeoutMs = 35_000)
         try {
             val statusCode = conn.responseCode
@@ -530,6 +647,129 @@ class AppUpdateManager(private val context: Context) {
             tempFile.delete()
         }
         return targetFile
+    }
+
+    private enum class ApkCompatibility {
+        COMPATIBLE,
+        SIGNATURE_MISMATCH,
+        VERSION_DOWNGRADE,
+        INVALID_PACKAGE
+    }
+
+    private fun inspectApkCompatibility(apkFile: File, expectedMinCode: Long): ApkCompatibility {
+        if (!isValidApkFile(apkFile)) return ApkCompatibility.INVALID_PACKAGE
+        val pm = context.packageManager
+        val archiveInfo = getArchivePackageInfoCompat(pm, apkFile.absolutePath, legacySignatures = false)
+            ?: getArchivePackageInfoCompat(pm, apkFile.absolutePath, legacySignatures = true)
+            ?: return ApkCompatibility.COMPATIBLE // Fallback safely if OEM hides archive metadata
+
+        if (archiveInfo.packageName != context.packageName) {
+            return ApkCompatibility.INVALID_PACKAGE
+        }
+
+        val installedInfo = getInstalledPackageInfoCompat(pm, context.packageName, legacySignatures = false)
+        val installedCode = installedInfo?.let { PackageInfoCompat.getLongVersionCode(it) } ?: expectedMinCode
+        val minRequiredCode = maxOf(expectedMinCode, installedCode)
+        val archiveCode = PackageInfoCompat.getLongVersionCode(archiveInfo)
+        if (archiveCode < minRequiredCode) {
+            return ApkCompatibility.VERSION_DOWNGRADE
+        }
+
+        var archiveSigners = extractSignerDigests(archiveInfo)
+        if (archiveSigners.isEmpty()) {
+            getArchivePackageInfoCompat(pm, apkFile.absolutePath, legacySignatures = true)?.let { legacyArchive ->
+                archiveSigners = extractSignerDigests(legacyArchive)
+            }
+        }
+
+        var installedSigners = installedInfo?.let { extractSignerDigests(it) }.orEmpty()
+        if (installedSigners.isEmpty()) {
+            getInstalledPackageInfoCompat(pm, context.packageName, legacySignatures = true)?.let { legacyInstalled ->
+                installedSigners = extractSignerDigests(legacyInstalled)
+            }
+        }
+
+        if (archiveSigners.isNotEmpty() && installedSigners.isNotEmpty()) {
+            val sharesSigner = archiveSigners.any { it in installedSigners }
+            if (!sharesSigner) {
+                return ApkCompatibility.SIGNATURE_MISMATCH
+            }
+        }
+        return ApkCompatibility.COMPATIBLE
+    }
+
+    private fun readArchiveMeta(apkFile: File): Pair<Long, String?>? {
+        val pm = context.packageManager
+        val info = getArchivePackageInfoCompat(pm, apkFile.absolutePath, legacySignatures = false)
+            ?: getArchivePackageInfoCompat(pm, apkFile.absolutePath, legacySignatures = true)
+            ?: return null
+        return PackageInfoCompat.getLongVersionCode(info) to info.versionName
+    }
+
+    private fun getArchivePackageInfoCompat(
+        pm: PackageManager,
+        path: String,
+        legacySignatures: Boolean
+    ): PackageInfo? {
+        return runCatching {
+            if (!legacySignatures && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageArchiveInfo(
+                    path,
+                    PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong())
+                )
+            } else if (!legacySignatures && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                @Suppress("DEPRECATION")
+                pm.getPackageArchiveInfo(path, PackageManager.GET_SIGNING_CERTIFICATES)
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageArchiveInfo(path, PackageManager.GET_SIGNATURES)
+            }
+        }.getOrNull()
+    }
+
+    private fun getInstalledPackageInfoCompat(
+        pm: PackageManager,
+        packageName: String,
+        legacySignatures: Boolean
+    ): PackageInfo? {
+        return runCatching {
+            if (!legacySignatures && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageInfo(
+                    packageName,
+                    PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong())
+                )
+            } else if (!legacySignatures && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                @Suppress("DEPRECATION")
+                pm.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageInfo(packageName, PackageManager.GET_SIGNATURES)
+            }
+        }.getOrNull()
+    }
+
+    private fun extractSignerDigests(pkgInfo: PackageInfo): Set<String> {
+        val rawCerts = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val signingInfo = pkgInfo.signingInfo
+            if (signingInfo != null) {
+                if (signingInfo.hasMultipleSigners()) {
+                    signingInfo.apkContentsSigners
+                } else {
+                    signingInfo.signingCertificateHistory
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                pkgInfo.signatures
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            pkgInfo.signatures
+        } ?: return emptySet()
+
+        val md = MessageDigest.getInstance("SHA-256")
+        return rawCerts.map { sig ->
+            md.digest(sig.toByteArray()).joinToString(":") { b -> "%02X".format(b) }
+        }.toSet()
     }
 
     private fun isValidApkFile(file: File): Boolean {

@@ -80,12 +80,11 @@ class MainActivity : ComponentActivity() {
         val repository = CafeteriaRepository(database.cafeDao(), settingsDataStore)
         val factory = CafeteriaViewModelFactory(repository)
 
-        updateManager = AppUpdateManager(applicationContext)
+        updateManager = AppUpdateManager.getInstance(applicationContext)
         updateManager.cleanupOldUpdateFiles()
 
         setContent {
             val viewModel: CafeteriaViewModel = viewModel(factory = factory)
-            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val snackbarHostState = remember { SnackbarHostState() }
 
             LaunchedEffect(Unit) {
@@ -95,12 +94,14 @@ class MainActivity : ComponentActivity() {
             }
 
             LaunchedEffect(Unit) {
-                delay(1200L)
+                delay(650L)
                 val settings = settingsDataStore.settingsFlow.first()
                 if (settings.autoCheckUpdates) {
                     updateManager.checkForUpdates(manual = false)
                 }
             }
+
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
             CafeteriaTheme(
                 darkTheme = uiState.settings.isDarkMode,
@@ -131,10 +132,19 @@ class MainActivity : ComponentActivity() {
                 @Suppress("DEPRECATION")
                 windowManager.defaultDisplay
             } ?: return
-            val bestMode = activeDisplay.supportedModes.maxByOrNull { it.refreshRate } ?: return
-            window.attributes = window.attributes.apply {
-                preferredDisplayModeId = bestMode.modeId
-                preferredRefreshRate = bestMode.refreshRate
+            val currentMode = activeDisplay.mode
+            val bestMode = activeDisplay.supportedModes
+                .filter {
+                    it.physicalWidth == currentMode.physicalWidth &&
+                        it.physicalHeight == currentMode.physicalHeight
+                }
+                .maxByOrNull { it.refreshRate }
+                ?: currentMode
+            if (bestMode.modeId != currentMode.modeId || bestMode.refreshRate > currentMode.refreshRate) {
+                window.attributes = window.attributes.apply {
+                    preferredDisplayModeId = bestMode.modeId
+                    preferredRefreshRate = bestMode.refreshRate
+                }
             }
         }
     }
@@ -315,17 +325,17 @@ private fun CafeteriaAppRoot(
             }
         }
 
-        if (isUpdateDialogVisible) {
-            AppUpdateDialog(
-                updateState = updateState,
-                onStartDownload = { info -> updateManager.startUpdateDownload(info) },
-                onPostpone = { updateManager.postponeUpdate() },
-                onCancelDownload = { updateManager.cancelDownload() },
-                onInstallReady = { file, info -> updateManager.installDownloadedApk(file, info) },
-                onOpenPermissionSettings = { updateManager.openInstallPermissionSettings() },
-                onRetryCheck = { updateManager.checkForUpdates(manual = true) }
-            )
-        }
+        AppUpdateDialog(
+            visible = isUpdateDialogVisible,
+            updateState = updateState,
+            onStartDownload = { info -> updateManager.startUpdateDownload(info) },
+            onPostpone = { updateManager.postponeUpdate() },
+            onCancelDownload = { updateManager.cancelDownload() },
+            onInstallReady = { file, info -> updateManager.installDownloadedApk(file, info) },
+            onSaveApkCopy = { file, uri -> updateManager.exportApkToUri(file, uri) },
+            onOpenPermissionSettings = { updateManager.openInstallPermissionSettings() },
+            onRetryCheck = { updateManager.checkForUpdates(manual = true) }
+        )
     }
 }
 
