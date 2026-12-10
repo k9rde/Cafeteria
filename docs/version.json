@@ -1,9 +1,9 @@
 {
-  "versionCode": 16,
-  "versionName": "1.1.6",
+  "versionCode": 17,
+  "versionName": "1.1.7",
   "releaseDate": "2026-12-10",
   "apkSizeMb": "13.6 MB",
-  "apkUrl": "https://k9rde.github.io/Cafeteria/Cafeteria-POS.apk",
+  "apkUrl": "https://k9rde.github.io/Cafeteria/Cafeteria-POS.apk?v=1.1.7",
   "changelog": [
     "إضافة حالة «الميز المحجوز» وتبديلها مباشرة من تفاصيل الطاولة.",
     "إصلاح ثبات نافذة إخطار التحديث ومنع اختفائها المفاجئ عند فتح التطبيق.",

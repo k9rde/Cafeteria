@@ -264,8 +264,8 @@
     <a
       id="apkDownloadLink"
       class="download-btn"
-      href="https://k9rde.github.io/Cafeteria/Cafeteria-POS.apk?v=1.1.6"
-      download="Cafeteria-POS-v1.1.6.apk"
+      href="https://k9rde.github.io/Cafeteria/Cafeteria-POS.apk?v=1.1.7"
+      download="Cafeteria-POS-v1.1.7.apk"
     >
       تحميل التطبيق للأندرويد (APK)
     </a>
@@ -274,7 +274,7 @@
       id="releaseDownloadLink"
       style="display:block;width:100%;padding:11px 16px;margin-bottom:14px;border-radius:16px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.16);color:#e8eef7;font-size:0.9rem;font-weight:700;text-decoration:none;"
       href="https://github.com/k9rde/Cafeteria/releases/latest/download/Cafeteria-POS.apk"
-      download="Cafeteria-POS.apk"
+      download="Cafeteria-POS-v1.1.7.apk"
     >
       رابط بديل مباشر (GitHub Releases)
     </a>
@@ -299,7 +299,7 @@
     </section>
 
     <div id="versionMeta" class="version-meta">
-      الإصدار 1.1.6 • 13.6 MB • قصة كافيه (كافتيريا) • Android 7.0+
+      الإصدار 1.1.7 • 13.6 MB • قصة كافيه (كافتيريا) • Android 7.0+
     </div>
 
     <div class="divider"></div>
@@ -367,7 +367,7 @@
             metaEl.textContent = 'الإصدار ' + data.versionName + sizePart + ' • قصة كافيه (كافتيريا) • Android 7.0+';
           }
           if (dlEl) {
-            const baseUrl = (data.apkUrl || 'https://k9rde.github.io/Cafeteria/Cafeteria-POS.apk').split('?')[0];
+            const baseUrl = (data.apkUrl || 'https://k9rde.github.io/Cafeteria/Cafeteria-POS.apk?v=1.1.7').split('?')[0];
             dlEl.href = baseUrl + '?v=' + encodeURIComponent(ver) + '&t=' + Date.now();
             dlEl.setAttribute('download', 'Cafeteria-POS-v' + ver + '.apk');
           }
