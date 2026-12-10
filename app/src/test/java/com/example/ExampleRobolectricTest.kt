@@ -21,7 +21,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [36])
 class ExampleRobolectricTest {
 
     private lateinit var context: Context
@@ -244,5 +244,6 @@ class ExampleRobolectricTest {
         // Calling postponeUpdate on Idle keeps state clean and dialog hidden
         m1.postponeUpdate()
         assertTrue(!m1.isDialogVisible.value)
+        assertTrue(m1.extractJarSignerDigests(java.io.File(context.cacheDir, "nonexistent.apk")).isEmpty())
     }
 }

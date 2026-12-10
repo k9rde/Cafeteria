@@ -21,3 +21,4 @@ public/assets/aistudio/
 /Cafeteria-POS.apk
 /Cafeteria-release.aab
 /version.json
+.ci-signing/

@@ -52,6 +52,7 @@ jobs:
         id: version
         run: |
           git fetch --tags --force || true
+          git fetch origin "${GITHUB_REF_NAME}" --depth=1 || true
           python3 - <<'PY'
           import datetime, json, os, re, subprocess
 
@@ -62,6 +63,18 @@ jobs:
           else:
               data = {}
 
+          origin_data = {}
+          try:
+              ref_name = os.environ.get('GITHUB_REF_NAME', 'main')
+              raw_origin = subprocess.check_output(
+                  ['git', 'show', f'origin/{ref_name}:docs/version.json'],
+                  text=True,
+                  stderr=subprocess.DEVNULL
+              )
+              origin_data = json.loads(raw_origin)
+          except Exception:
+              pass
+
           def parse_ver(raw):
               parts = [int(p) for p in re.findall(r'\d+', str(raw).lstrip('vV').split('-')[0])]
               while len(parts) < 3:
@@ -69,6 +82,7 @@ jobs:
               return tuple(parts[:3])
 
           manifest_ver = parse_ver(data.get('versionName', '1.0.0'))
+          origin_ver = parse_ver(origin_data.get('versionName', '1.0.0'))
           max_tag_ver = (0, 0, 0)
           tag_count = 0
           try:
@@ -82,10 +96,10 @@ jobs:
           except Exception:
               pass
 
-          base_ver = max(manifest_ver, max_tag_ver)
+          base_ver = max(manifest_ver, origin_ver, max_tag_ver)
           new_name = f"{base_ver[0]}.{base_ver[1]}.{base_ver[2] + 1}"
 
-          old_code = int(data.get('versionCode', 1))
+          old_code = max(int(data.get('versionCode', 1)), int(origin_data.get('versionCode', 1)))
           run_number = int(os.environ.get('GITHUB_RUN_NUMBER', '1'))
           new_code = max(old_code + 1, tag_count + 2, run_number + 3)
 
@@ -111,6 +125,14 @@ jobs:
               out.write(f"version_name={new_name}\n")
               out.write(f"release_date={data['releaseDate']}\n")
           PY
+
+      - name: Restore cached fallback signing keystore
+        uses: actions/cache@v4
+        with:
+          path: .ci-signing
+          key: cafeteria-ci-signing-v1-${{ github.run_id }}
+          restore-keys: |
+            cafeteria-ci-signing-v1-
 
       - name: Prepare debug and release keystores safely
         id: signing
@@ -152,16 +174,26 @@ jobs:
             echo "has_release_keystore=false" >> "$GITHUB_OUTPUT"
             echo "release_store_pass=android" >> "$GITHUB_OUTPUT"
             echo "release_key_pass=android" >> "$GITHUB_OUTPUT"
+          elif [ -f .ci-signing/fallback-upload.jks ] && [ -f .ci-signing/fallback-pass.txt ]; then
+            FALLBACK_PASS=$(cat .ci-signing/fallback-pass.txt)
+            echo "::add-mask::$FALLBACK_PASS"
+            cp .ci-signing/fallback-upload.jks my-upload-key.jks
+            echo "has_release_keystore=false" >> "$GITHUB_OUTPUT"
+            echo "release_store_pass=$FALLBACK_PASS" >> "$GITHUB_OUTPUT"
+            echo "release_key_pass=$FALLBACK_PASS" >> "$GITHUB_OUTPUT"
           else
-            EPHEMERAL_PASS=$(openssl rand -hex 16)
-            echo "::add-mask::$EPHEMERAL_PASS"
-            keytool -genkeypair -v -keystore my-upload-key.jks \
-              -storepass "$EPHEMERAL_PASS" -alias upload -keypass "$EPHEMERAL_PASS" \
+            mkdir -p .ci-signing
+            FALLBACK_PASS=$(openssl rand -hex 16)
+            echo "::add-mask::$FALLBACK_PASS"
+            keytool -genkeypair -v -keystore .ci-signing/fallback-upload.jks \
+              -storepass "$FALLBACK_PASS" -alias upload -keypass "$FALLBACK_PASS" \
               -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Cafeteria Release,O=Cafeteria,C=IQ"
+            printf '%s' "$FALLBACK_PASS" > .ci-signing/fallback-pass.txt
+            cp .ci-signing/fallback-upload.jks my-upload-key.jks
             echo "has_release_keystore=false" >> "$GITHUB_OUTPUT"
-            echo "release_store_pass=$EPHEMERAL_PASS" >> "$GITHUB_OUTPUT"
-            echo "release_key_pass=$EPHEMERAL_PASS" >> "$GITHUB_OUTPUT"
+            echo "release_store_pass=$FALLBACK_PASS" >> "$GITHUB_OUTPUT"
+            echo "release_key_pass=$FALLBACK_PASS" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Build Dual Android Artifacts (Release APK and Signed AAB)
@@ -181,10 +213,11 @@ jobs:
             --ks-key-alias upload \
             --ks-pass "env:STORE_PASSWORD" \
             --key-pass "env:KEY_PASSWORD" \
+            --v1-signing-enabled true \
             --v2-signing-enabled true \
             --v3-signing-enabled true \
             Cafeteria-POS.apk
-          "$APKSIGNER" verify --verbose Cafeteria-POS.apk
+          "$APKSIGNER" verify --verbose --min-sdk-version 21 --print-certs Cafeteria-POS.apk
           "$ZIPALIGN" -c -P 16 4 Cafeteria-POS.apk
           ls -lh Cafeteria-POS.apk Cafeteria-release.aab
 

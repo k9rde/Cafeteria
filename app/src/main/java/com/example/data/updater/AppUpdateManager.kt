@@ -30,6 +30,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 import java.util.Locale
+import java.util.jar.JarFile
 
 data class AppUpdateInfo(
     val versionCode: Int,
@@ -661,25 +662,29 @@ class AppUpdateManager(private val context: Context) {
         val pm = context.packageManager
         val archiveInfo = getArchivePackageInfoCompat(pm, apkFile.absolutePath, legacySignatures = false)
             ?: getArchivePackageInfoCompat(pm, apkFile.absolutePath, legacySignatures = true)
-            ?: return ApkCompatibility.COMPATIBLE // Fallback safely if OEM hides archive metadata
 
-        if (archiveInfo.packageName != context.packageName) {
+        if (archiveInfo != null && archiveInfo.packageName != context.packageName) {
             return ApkCompatibility.INVALID_PACKAGE
         }
 
         val installedInfo = getInstalledPackageInfoCompat(pm, context.packageName, legacySignatures = false)
         val installedCode = installedInfo?.let { PackageInfoCompat.getLongVersionCode(it) } ?: expectedMinCode
         val minRequiredCode = maxOf(expectedMinCode, installedCode)
-        val archiveCode = PackageInfoCompat.getLongVersionCode(archiveInfo)
-        if (archiveCode < minRequiredCode) {
-            return ApkCompatibility.VERSION_DOWNGRADE
+        if (archiveInfo != null) {
+            val archiveCode = PackageInfoCompat.getLongVersionCode(archiveInfo)
+            if (archiveCode < minRequiredCode) {
+                return ApkCompatibility.VERSION_DOWNGRADE
+            }
         }
 
-        var archiveSigners = extractSignerDigests(archiveInfo)
+        var archiveSigners = archiveInfo?.let { extractSignerDigests(it) }.orEmpty()
         if (archiveSigners.isEmpty()) {
             getArchivePackageInfoCompat(pm, apkFile.absolutePath, legacySignatures = true)?.let { legacyArchive ->
                 archiveSigners = extractSignerDigests(legacyArchive)
             }
+        }
+        if (archiveSigners.isEmpty()) {
+            archiveSigners = extractJarSignerDigests(apkFile)
         }
 
         var installedSigners = installedInfo?.let { extractSignerDigests(it) }.orEmpty()
@@ -698,6 +703,35 @@ class AppUpdateManager(private val context: Context) {
         return ApkCompatibility.COMPATIBLE
     }
 
+    internal fun extractJarSignerDigests(apkFile: File): Set<String> = runCatching {
+        val md = MessageDigest.getInstance("SHA-256")
+        val digests = linkedSetOf<String>()
+        JarFile(apkFile, true).use { jar ->
+            val entries = jar.entries()
+            val buffer = ByteArray(8192)
+            while (entries.hasMoreElements()) {
+                val entry = entries.nextElement()
+                if (entry.isDirectory) continue
+                val name = entry.name
+                if (name.startsWith("META-INF/")) continue
+                jar.getInputStream(entry).use { stream ->
+                    while (stream.read(buffer) != -1) {
+                        // Drain first non-META-INF entry so JarFile verifies & attaches certificates
+                    }
+                }
+                val certs = entry.certificates
+                    ?: entry.codeSigners?.mapNotNull { it.signerCertPath?.certificates?.firstOrNull() }?.toTypedArray()
+                if (!certs.isNullOrEmpty()) {
+                    certs.forEach { cert ->
+                        digests.add(md.digest(cert.encoded).joinToString(":") { b -> "%02X".format(b) })
+                    }
+                    break
+                }
+            }
+        }
+        digests
+    }.getOrDefault(emptySet())
+
     private fun readArchiveMeta(apkFile: File): Pair<Long, String?>? {
         val pm = context.packageManager
         val info = getArchivePackageInfoCompat(pm, apkFile.absolutePath, legacySignatures = false)
@@ -713,13 +747,19 @@ class AppUpdateManager(private val context: Context) {
     ): PackageInfo? {
         return runCatching {
             if (!legacySignatures && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                @Suppress("DEPRECATION")
+                val combinedFlags = PackageManager.GET_SIGNING_CERTIFICATES.toLong() or
+                    PackageManager.GET_SIGNATURES.toLong()
                 pm.getPackageArchiveInfo(
                     path,
-                    PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong())
+                    PackageManager.PackageInfoFlags.of(combinedFlags)
                 )
             } else if (!legacySignatures && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 @Suppress("DEPRECATION")
-                pm.getPackageArchiveInfo(path, PackageManager.GET_SIGNING_CERTIFICATES)
+                pm.getPackageArchiveInfo(
+                    path,
+                    PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
+                )
             } else {
                 @Suppress("DEPRECATION")
                 pm.getPackageArchiveInfo(path, PackageManager.GET_SIGNATURES)
@@ -734,13 +774,19 @@ class AppUpdateManager(private val context: Context) {
     ): PackageInfo? {
         return runCatching {
             if (!legacySignatures && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                @Suppress("DEPRECATION")
+                val combinedFlags = PackageManager.GET_SIGNING_CERTIFICATES.toLong() or
+                    PackageManager.GET_SIGNATURES.toLong()
                 pm.getPackageInfo(
                     packageName,
-                    PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong())
+                    PackageManager.PackageInfoFlags.of(combinedFlags)
                 )
             } else if (!legacySignatures && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 @Suppress("DEPRECATION")
-                pm.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+                pm.getPackageInfo(
+                    packageName,
+                    PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
+                )
             } else {
                 @Suppress("DEPRECATION")
                 pm.getPackageInfo(packageName, PackageManager.GET_SIGNATURES)
