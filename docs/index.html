@@ -264,13 +264,23 @@
     <a
       id="apkDownloadLink"
       class="download-btn"
-      href="https://k9rde.github.io/Cafeteria/Cafeteria-POS.apk"
+      href="https://k9rde.github.io/Cafeteria/Cafeteria-POS.apk?v=1.1.6"
+      download="Cafeteria-POS-v1.1.6.apk"
     >
       تحميل التطبيق للأندرويد (APK)
     </a>
 
+    <a
+      id="releaseDownloadLink"
+      style="display:block;width:100%;padding:11px 16px;margin-bottom:14px;border-radius:16px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.16);color:#e8eef7;font-size:0.9rem;font-weight:700;text-decoration:none;"
+      href="https://github.com/k9rde/Cafeteria/releases/latest/download/Cafeteria-POS.apk"
+      download="Cafeteria-POS.apk"
+    >
+      رابط بديل مباشر (GitHub Releases)
+    </a>
+
     <div class="install-note">
-      ملاحظة التثبيت: في حال كانت لديك نسخة قديمة مثبتة وظهرت رسالة «التطبيق ليس مثبتاً»، احذف النسخة السابقة أولاً أو اختر «التثبيت على أي حال» من تنبيه الحماية؛ وبعدها ستعمل جميع التحديثات الداخلية تلقائياً.
+      إذا ظهرت رسالة «التطبيق ليس مثبتاً»: افتح الرابط في Chrome وليس متصفح التطبيقات، وتأكد من حذف أي نسخة قديمة بالكامل (بما فيها المجلد الآمن أو التطبيقات المزدوجة ودون تفعيل «الاحتفاظ بالبيانات»)، واختر «التثبيت على أي حال» عند تنبيه Play Protect.
     </div>
 
     <section class="features">
@@ -340,6 +350,7 @@
     (function () {
       const metaEl = document.getElementById('versionMeta');
       const dlEl = document.getElementById('apkDownloadLink');
+      const relEl = document.getElementById('releaseDownloadLink');
       const params = new URLSearchParams(window.location.search);
       const queryVersion = params.get('v');
       if (queryVersion && metaEl) {
@@ -350,12 +361,19 @@
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
           if (!data) return;
+          const ver = data.versionName || queryVersion || '1.1.6';
           if (data.versionName && metaEl) {
             const sizePart = data.apkSizeMb ? ' • ' + data.apkSizeMb : '';
             metaEl.textContent = 'الإصدار ' + data.versionName + sizePart + ' • قصة كافيه (كافتيريا) • Android 7.0+';
           }
-          if (data.apkUrl && dlEl) {
-            dlEl.href = data.apkUrl;
+          if (dlEl) {
+            const baseUrl = (data.apkUrl || 'https://k9rde.github.io/Cafeteria/Cafeteria-POS.apk').split('?')[0];
+            dlEl.href = baseUrl + '?v=' + encodeURIComponent(ver) + '&t=' + Date.now();
+            dlEl.setAttribute('download', 'Cafeteria-POS-v' + ver + '.apk');
+          }
+          if (relEl) {
+            relEl.href = 'https://github.com/k9rde/Cafeteria/releases/latest/download/Cafeteria-POS.apk?t=' + Date.now();
+            relEl.setAttribute('download', 'Cafeteria-POS-v' + ver + '.apk');
           }
         })
         .catch(() => {});

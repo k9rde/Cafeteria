@@ -203,11 +203,14 @@ jobs:
           KEY_PASSWORD: ${{ steps.signing.outputs.release_key_pass }}
         run: |
           gradle assembleRelease bundleRelease --no-daemon --no-build-cache
-          cp app/build/outputs/apk/release/app-release.apk Cafeteria-POS.apk
           cp app/build/outputs/bundle/release/app-release.aab Cafeteria-release.aab
 
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n1)
           ZIPALIGN=$(find "$ANDROID_HOME/build-tools" -name zipalign | sort -V | tail -n1)
+
+          cp app/build/outputs/apk/release/app-release.apk app-unsigned.apk
+          zip -d app-unsigned.apk 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/*.EC' 'META-INF/*.MF' >/dev/null 2>&1 || true
+          "$ZIPALIGN" -f -P 16 4 app-unsigned.apk Cafeteria-POS-aligned.apk
           "$APKSIGNER" sign \
             --ks "$KEYSTORE_PATH" \
             --ks-key-alias upload \
@@ -216,7 +219,10 @@ jobs:
             --v1-signing-enabled true \
             --v2-signing-enabled true \
             --v3-signing-enabled true \
-            Cafeteria-POS.apk
+            --out Cafeteria-POS.apk \
+            Cafeteria-POS-aligned.apk
+          rm -f app-unsigned.apk Cafeteria-POS-aligned.apk
+
           "$APKSIGNER" verify --verbose --min-sdk-version 21 --print-certs Cafeteria-POS.apk
           "$ZIPALIGN" -c -P 16 4 Cafeteria-POS.apk
           ls -lh Cafeteria-POS.apk Cafeteria-release.aab
@@ -239,7 +245,7 @@ jobs:
               data = json.load(f)
           data['apkSizeMb'] = apk_mb
           data['releaseDate'] = release_date
-          data['apkUrl'] = 'https://k9rde.github.io/Cafeteria/Cafeteria-POS.apk'
+          data['apkUrl'] = f'https://k9rde.github.io/Cafeteria/Cafeteria-POS.apk?v={version_name}'
           with open('docs/version.json', 'w', encoding='utf-8') as f:
               json.dump(data, f, ensure_ascii=False, indent=2)
               f.write('\n')
@@ -254,6 +260,16 @@ jobs:
               html = re.sub(
                   r'الإصدار\s+[0-9]+(?:\.[0-9]+)*(?:\s*•\s*[0-9.]+ MB)?\s*•\s*قصة كافيه',
                   f'الإصدار {version_name} • {apk_mb} • قصة كافيه',
+                  html
+              )
+              html = re.sub(
+                  r'https://k9rde\.github\.io/Cafeteria/Cafeteria-POS\.apk(?:\?v=[0-9]+(?:\.[0-9]+)*)?',
+                  f'https://k9rde.github.io/Cafeteria/Cafeteria-POS.apk?v={version_name}',
+                  html
+              )
+              html = re.sub(
+                  r'download="Cafeteria-POS(?:-v[0-9]+(?:\.[0-9]+)*)?\.apk"',
+                  f'download="Cafeteria-POS-v{version_name}.apk"',
                   html
               )
               with open('docs/index.html', 'w', encoding='utf-8') as f:
